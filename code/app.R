@@ -1428,8 +1428,40 @@ server <- function(input, output) {
     }
   }
   
-
+  gihsn_threshold <- 5
+  
+  add_gihsn_suppression <- function(df, threshold = gihsn_threshold) {
+    df <- df %>%
+      mutate(week_start   = as.Date(week_start),
+             total_tested = as.numeric(total_tested))
     
+    max_week <- max(df$week_start, na.rm = TRUE)
+    
+    df %>%
+      group_by(hospital) %>%
+      complete(week_start = seq(min(week_start), max_week, by = "week"),
+               fill = list(total_tested = 0)) %>%
+      arrange(week_start, .by_group = TRUE) %>%
+      mutate(
+        small_week     = is.na(total_tested) | total_tested < threshold,
+        suppress_hover = small_week |
+          lag(small_week,  default = FALSE) |
+          lead(small_week, default = FALSE)
+      ) %>%
+      ungroup()
+  }
+  
+  
+  gihsn_inc <- add_gihsn_suppression(gihsn_inc)
+  
+  gihsn_suppressed_hover <- function(label, week_chr, es) {
+    paste0(
+      "<b>", label, "</b><br>",
+      if (es) "Semana: " else "Week: ", week_chr, "<br>",
+      if (es) "<i>Datos suprimidos (menos de 5 personas analizadas)</i>"
+      else    "<i>Data suppressed (fewer than 5 people tested)</i>"
+    )
+  }
   
   filtered_data_gihsn <- reactive({
     req(input$date_range_input_tab4, input$hospital)
@@ -1453,9 +1485,6 @@ server <- function(input, output) {
              flu_gen_inc = inf_a_pos_inc + inf_b_pos_inc) 
   })
   
-  
-
-
   # Helper to build a styled card
   make_card <- function(title, value, subtitle = NULL, color = "#2C7BB6") {
     div(
@@ -1475,14 +1504,14 @@ server <- function(input, output) {
   }
   
   # Reactive: most recent week in filtered range
-  selected_week_data <- reactive({
+  gihsn_selected_week_data <- reactive({
     d <- filtered_data_gihsn()
     req(nrow(d) > 0)
     d %>% dplyr::filter(week_start == max(week_start))
   })
   
   output$gihsn_cards_week <- renderUI({
-    d  <- selected_week_data()
+    d  <- gihsn_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_gihsn == "es"
     
@@ -1496,20 +1525,30 @@ server <- function(input, output) {
   })
   
   output$gihsn_card_tested <- renderUI({
-    d  <- selected_week_data()
+    d  <- gihsn_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_gihsn == "es"
     make_card(
       title    = if (es) "Participantes analizados" else "Tested Participants",
-      value    = scales::comma(d$total_tested),
+      value    = if (isTRUE(d$small_week)) "<5" else scales::comma(d$total_tested),
+      subtitle = if (isTRUE(d$small_week)) (if (es) "Datos suprimidos" else "Data suppressed"),
       color    = "#F77F00"
     )
   })
   
   output$gihsn_card_top_pathogen <- renderUI({
-    d  <- selected_week_data()
+    d  <- gihsn_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_gihsn == "es"
+    
+    if (isTRUE(d$small_week)) {
+      return(make_card(
+        title    = if (es) "Patógeno Más Común" else "Most Common Pathogen",
+        value    = if (es) "Suprimido" else "Suppressed",
+        subtitle = if (es) "Menos de 5 personas analizadas" else "Fewer than 5 people tested",
+        color    = "#D7191C"
+      ))
+    }
     
     pathogen_counts <- c(
       "Influenza A" = d$inf_a_pos,
@@ -1534,36 +1573,33 @@ server <- function(input, output) {
   output$inc_plot_tab4 <- renderPlotly({
     es <- input$language_gihsn == "es"
     
-    
     color_map <- c(
-      "flu_gen_inc_roll" = "#E41A1C",
-      "inf_a_pos_inc_roll"    = "#FF7F00",
-      "inf_b_pos_inc_roll"    = "#984EA3",
-      "sars_cov2_pos_inc_roll"    = "#377EB8",
-      "vsr_pos_inc_roll"     = "#4DAF4A",
-      "total_tested_inc_roll"= "#A65628"
+      "flu_gen_inc_roll"       = "#E41A1C",
+      "inf_a_pos_inc_roll"     = "#FF7F00",
+      "inf_b_pos_inc_roll"     = "#984EA3",
+      "sars_cov2_pos_inc_roll" = "#377EB8",
+      "vsr_pos_inc_roll"       = "#4DAF4A",
+      "total_tested_inc_roll"  = "#A65628"
     )
     
-    label_map <-  c(
-      "total_tested_inc_roll" = "ARI",
-      "flu_gen_inc_roll" = "Influenza A & B",
-      "inf_a_pos_inc_roll"    = "Influenza A",
-      "inf_b_pos_inc_roll"    = "Influenza B",
-      "sars_cov2_pos_inc_roll"    = "SARS-CoV-2",
-      "vsr_pos_inc_roll"     = "RSV"
+    label_map <- c(
+      "total_tested_inc_roll"  = "ARI",
+      "flu_gen_inc_roll"       = "Influenza A & B",
+      "inf_a_pos_inc_roll"     = "Influenza A",
+      "inf_b_pos_inc_roll"     = "Influenza B",
+      "sars_cov2_pos_inc_roll" = "SARS-CoV-2",
+      "vsr_pos_inc_roll"       = "RSV"
     )
     
-    
-    
-    pathogens_to_plot <- c(   "total_tested_inc_roll",
-                              "flu_gen_inc_roll",
-                              "inf_a_pos_inc_roll",
-                              "inf_b_pos_inc_roll" ,  
-                              "sars_cov2_pos_inc_roll",    
-                              "vsr_pos_inc_roll" )    
+    pathogens_to_plot <- c("total_tested_inc_roll",
+                           "flu_gen_inc_roll",
+                           "inf_a_pos_inc_roll",
+                           "inf_b_pos_inc_roll",
+                           "sars_cov2_pos_inc_roll",
+                           "vsr_pos_inc_roll")
     
     plot_data <- filtered_data_gihsn() %>%
-      dplyr::select(week_start, denom, denom_roll, total_tested,
+      dplyr::select(week_start, denom, denom_roll, total_tested, suppress_hover,
                     inf_a_pos, inf_b_pos, sars_cov2_pos, vsr_pos,
                     all_of(pathogens_to_plot)) %>%
       pivot_longer(
@@ -1572,17 +1608,17 @@ server <- function(input, output) {
         values_to = "inc_value"
       ) %>%
       mutate(
-        pathogen_label = label_map[pathogen],
+        pathogen_label = unname(label_map[pathogen]),
         pos_count = case_when(
-         pathogen == "flu_gen_inc_roll" ~ inf_a_pos + inf_b_pos,
-          pathogen == "inf_a_pos_inc_roll"    ~ inf_a_pos,
-          pathogen == "inf_b_pos_inc_roll"    ~ inf_b_pos,
-          pathogen == "sars_cov2_pos_inc_roll"~ sars_cov2_pos,
-          pathogen == "vsr_pos_inc_roll"     ~ vsr_pos,
-          pathogen == "total_tested_inc_roll"     ~ total_tested,
-          TRUE                           ~ NA
+          pathogen == "flu_gen_inc_roll"       ~ inf_a_pos + inf_b_pos,
+          pathogen == "inf_a_pos_inc_roll"     ~ inf_a_pos,
+          pathogen == "inf_b_pos_inc_roll"     ~ inf_b_pos,
+          pathogen == "sars_cov2_pos_inc_roll" ~ sars_cov2_pos,
+          pathogen == "vsr_pos_inc_roll"       ~ vsr_pos,
+          pathogen == "total_tested_inc_roll"  ~ total_tested,
+          TRUE                                 ~ NA
         ),
-        denom_label = "ARI (tested): ",
+        denom_label    = "ARI (tested): ",
         denom_value    = total_tested,
         week_start_chr = as.character(week_start),
         hover_text = paste0(
@@ -1593,6 +1629,11 @@ server <- function(input, output) {
           denom_label, denom_value, "<br>",
           if (es) "Denominador Estimado: " else "Estimated Denominiator: ", denom
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -1628,7 +1669,7 @@ server <- function(input, output) {
           tickfont   = list(size = 10)
         ),
         yaxis = list(
-          title = if (es) "Pruebas positivas por 1,000 personas" else "Positive Tests per 1,000 People",
+          title     = if (es) "Pruebas positivas por 1,000 personas" else "Positive Tests per 1,000 People",
           rangemode = "tozero"
         ),
         yaxis2 = list(
@@ -1663,7 +1704,6 @@ server <- function(input, output) {
         paper_bgcolor = "white"
       )
   })
-
   # ---- Graph 2: GIHSN Pathogen positivity proportions  ---------------------------------
   
   gihsn_footnote_co <- function(es) {
@@ -1673,15 +1713,15 @@ server <- function(input, output) {
     } else {
       "Notes: 1. Coinfection is defined as any patient who tested positive for at least 2 of the pathogens for which they were tested."
     } }
-    
+  
   output$stacked_plot_tab4 <- renderPlotly({
     es <- input$language_gihsn == "es"
     req(input$date_range_input_tab4)
     
     filtered_data <- gihsn_inc %>%
       filter(
-        week_start >= input$date_range_input_tab4[1],
-        week_start <= input$date_range_input_tab4[2]
+        week_start >= as.Date(input$date_range_input_tab4[1]),
+        week_start <= as.Date(input$date_range_input_tab4[2])
       ) 
     
     # Apply the hospital filter only if the data has a hospital column
@@ -1703,12 +1743,11 @@ server <- function(input, output) {
                     coinfec_perc   = "conif",
                     vsr_perc       = "vsr_pos_co")
     
-   
     color_map <- c(
       "inf_a_perc"     = "#FF7F00",
       "inf_b_perc"     = "#984EA3",
       "sars_cov2_perc" = "#377EB8",
-      "coinfec_perc"   =  "#652A0E",
+      "coinfec_perc"   = "#652A0E",
       "vsr_perc"       = "#4DAF4A",
       "allneg"         = "#BDBDBD"
     )
@@ -1726,40 +1765,28 @@ server <- function(input, output) {
     plot_data <- filtered_data %>%
       mutate(neg_count = pmax(total_tested - (inf_a_pos_co + inf_b_pos_co +
                                                 sars_cov2_pos_co + vsr_pos_co), 0)) %>%
-      select(week_start, total_tested, neg_count,
+      select(week_start, total_tested, neg_count, small_week,
              all_of(unname(count_cols)), all_of(pct_cols)) %>%
       pivot_longer(cols = all_of(pct_cols), names_to = "pathogen", values_to = "pct") %>%
       rowwise() %>%
       mutate(count = if (pathogen == "allneg") neg_count else get(count_cols[[pathogen]])) %>%
       ungroup() %>%
       mutate(
+        pathogen_label = unname(label_map[pathogen]),
         week_start_chr = as.character(week_start),
         hover_text = paste0(
-          "<b>", label_map[pathogen], "</b><br>",
+          "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Pruebas positivas: " else "Positive Tests: ", count, "<br>",
           if (es) "% de Muestreados: " else "% of Tested: ", round(pct, 1), "%<br>",
           if (es) "Total Muestreados: " else "Total Tested: ", total_tested
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(small_week,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
       )
-    
-    p <- plot_ly()
-    
-    for (path in pct_cols) {
-      df_path <- plot_data %>% dplyr::filter(pathogen == path)
-      p <- p %>%
-        add_trace(
-          data         = df_path,
-          x            = ~week_start,
-          y            = ~pct,
-          type         = "bar",
-          name         = label_map[[path]],
-          marker       = list(color = color_map[[path]]),
-          text         = ~hover_text,
-          hoverinfo    = "text",
-          textposition = "none"
-        )
-    }
     
     p <- plot_ly()
     
@@ -1819,7 +1846,7 @@ server <- function(input, output) {
   })
   
   # ---- Graph 3: GIHSN Rolling incidence Symptoms ---------------------------------
-
+  
   gihsn_symptom_vars <- c("both_ilisystemic_malaise", "both_ilisystemic_headache",
                           "both_ilisystemic_myalgia", "both_ilirespiratory_cough",
                           "both_ilirespiratory_sorethroat", "both_ilirespiratory_shortnessbreath",
@@ -1840,7 +1867,7 @@ server <- function(input, output) {
     both_othersymptoms_diarrhea         = "Diarrea",
     both_othersymptoms_smell            = "Pérdida del Olfato",
     both_othersymptoms_chestpain        = "Dolor de Pecho",
-    total_tested               =  "ARI"
+    total_tested                        = "ARI"
   )
   
   gihsn_symptom_label_map_en <- c(
@@ -1856,8 +1883,7 @@ server <- function(input, output) {
     both_othersymptoms_diarrhea         = "Diarrhea",
     both_othersymptoms_smell            = "Loss of Smell",
     both_othersymptoms_chestpain        = "Chest Pain", 
-   total_tested                         =  "ARI"
-
+    total_tested                        = "ARI"
   )
   
   gihsn_symptom_color_map <- setNames(
@@ -1902,7 +1928,8 @@ server <- function(input, output) {
     labels <- if (es) gihsn_symptom_label_map else gihsn_symptom_label_map_en
     
     plot_data <- filtered_data %>%
-      select(week_start, denom, all_of(selected_symptoms), all_of(roll_cols)) %>%
+      select(week_start, denom, suppress_hover,
+             all_of(selected_symptoms), all_of(roll_cols)) %>%
       pivot_longer(
         cols      = all_of(roll_cols),
         names_to  = "symptom_col",
@@ -1910,7 +1937,7 @@ server <- function(input, output) {
       ) %>%
       mutate(
         symptom       = sub("_inc_roll$", "", symptom_col),
-        symptom_label = labels[symptom],
+        symptom_label = unname(labels[symptom]),
         raw_count     = mapply(function(sym, wk) {
           filtered_data[[sym]][filtered_data$week_start == wk][1]
         }, symptom, week_start),
@@ -1922,6 +1949,11 @@ server <- function(input, output) {
           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
           if (es) "Denominador Estimado: " else "Estimated Denominator: ", denom
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(symptom_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -1943,7 +1975,6 @@ server <- function(input, output) {
           hoverinfo = "text"
         )
     }
-    
     
     p %>%
       layout(
@@ -2042,8 +2073,6 @@ server <- function(input, output) {
     "Hospital de Chimaltenango" = "#D95F02"
   )
   
-
-  
   # Overall (both hospitals) data for graphs 1 and 2
   filtered_tab4b <- reactive({
     req(input$date_range_tab4b, input$pathogen_tab4b)
@@ -2071,7 +2100,7 @@ server <- function(input, output) {
   
   
   # ---- Titles ----------------------------------------------------------------
-
+  
   output$tab4b_positivity_title <- renderUI({
     es    <- input$language_tab4b == "es"
     label <- pathogen_label(input$pathogen_tab4b, es)
@@ -2127,6 +2156,17 @@ server <- function(input, output) {
           "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested, "<br>",
           "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
         )
+      ) %>%
+      mutate(
+        hover_tested = if_else(small_week,
+                               gihsn_suppressed_hover(if (es) "Total Muestreados" else "Total Tested",
+                                                      week_start_chr, es),
+                               hover_tested),
+        hover_pos    = if_else(small_week,
+                               gihsn_suppressed_hover(label, week_start_chr, es),
+                               hover_pos),
+        total_tested = if_else(small_week, NA_real_, as.numeric(total_tested)),
+        pos_count    = if_else(small_week, NA_real_, as.numeric(pos_count))
       )
     
     plot_ly(d, x = ~week_start) %>%
@@ -2213,6 +2253,18 @@ server <- function(input, output) {
           if (es) "Pruebas Positivas: " else "Positive Tests: ", pos_count, "<br>",
           if (es) "Denominador Estimado: " else "Estimated Denominator: ", denom
         )
+      ) %>%
+      mutate(
+        hover_roll = if_else(suppress_hover,
+                             gihsn_suppressed_hover(
+                               paste0(label, " — ", if (es) "promedio móvil (3 sem)" else "rolling avg (3-wk)"),
+                               week_start_chr, es),
+                             hover_roll),
+        hover_raw  = if_else(small_week,
+                             gihsn_suppressed_hover(
+                               paste0(label, " — ", if (es) "semanal" else "weekly"),
+                               week_start_chr, es),
+                             hover_raw)
       )
     
     plot_ly(d, x = ~week_start) %>%
@@ -2309,7 +2361,11 @@ server <- function(input, output) {
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_roll, 2), "<br>",
           if (es) "Denominador Estimado: " else "Estimated Denominator: ", denom_roll
-        ))
+        )) %>%
+        mutate(hover_text = if_else(suppress_hover,
+                                    gihsn_suppressed_hover(paste0(label, " | ", h_label),
+                                                           week_start_chr, es),
+                                    hover_text))
       
       p <- p %>%
         add_trace(
@@ -2355,15 +2411,13 @@ server <- function(input, output) {
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
-    
-    
   })
   
   output$gihsn_definitions_ui_2 <- renderUI({
     es <- input$language == "es"   # use your actual input ID/value
     markdown(if (es) gihsn_definitions else gihsn_definitions_eng)
   })
-
+  
   # --------------------------------------------------------------------------
   #                             VIGICASA
   # --------------------------------------------------------------------------
@@ -2384,11 +2438,51 @@ server <- function(input, output) {
     h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Síntomas  (Promedio móvil de 3 semanas)" else "Symptom Incidence (3-week Rolling Average)")
   })
   
+  casa_threshold <- 5
+  
+  add_casa_suppression <- function(df, threshold = casa_threshold) {
+    has_deng <- "total_tested_deng" %in% names(df)
+    
+    df <- df %>%
+      mutate(week_start = as.Date(week_start),
+             tested     = as.numeric(tested))
+    if (has_deng) df <- df %>% mutate(total_tested_deng = as.numeric(total_tested_deng))
+    
+    fill_vals <- list(tested = 0)
+    if (has_deng) fill_vals$total_tested_deng <- 0
+    
+    df <- df %>%
+      complete(week_start = seq(min(week_start, na.rm = TRUE), max(week_start, na.rm = TRUE), by = "week"),
+               fill = fill_vals) %>%
+      arrange(week_start) %>%
+      mutate(
+        small_week     = is.na(tested) | tested < threshold,
+        suppress_hover = small_week |
+          lag(small_week,  default = FALSE) |
+          lead(small_week, default = FALSE)
+      )
+    
+    if (has_deng) {
+      df <- df %>%
+        mutate(
+          small_week_deng     = is.na(total_tested_deng) | total_tested_deng < threshold,
+          suppress_hover_deng = small_week_deng |
+            lag(small_week_deng,  default = FALSE) |
+            lead(small_week_deng, default = FALSE)
+        )
+    }
+    
+    df
+  }
+  
+  vigicasa_inc    <- add_casa_suppression(vigicasa_inc)
+  vigicasa_inc_co <- add_casa_suppression(vigicasa_inc_co)
+  
   filtered_data_vigicasa_inc <- reactive({
     vigicasa_inc %>%
       filter(
-        week_start >= input$date_range_input_tab5[1],
-        week_start <= input$date_range_input_tab5[2]
+        week_start >= as.Date(input$date_range_input_tab5[1]),
+        week_start <= as.Date(input$date_range_input_tab5[2])
       )
   })
   
@@ -2402,7 +2496,7 @@ server <- function(input, output) {
   })
   
   # Reactive: most recent week in filtered range
-  selected_week_data <- reactive({
+  casa_selected_week_data <- reactive({
     d <- filtered_data_vigicasa_inc()
     req(nrow(d) > 0)
     d %>% dplyr::filter(week_start == max(week_start))
@@ -2410,7 +2504,7 @@ server <- function(input, output) {
   
   # ---- VigiCASA Cards ------------------------------------------------------------------
   output$casa_cards_week <- renderUI({
-    d  <- selected_week_data()
+    d  <- casa_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_VCasa == "es"
     
@@ -2424,7 +2518,7 @@ server <- function(input, output) {
   })
   
   output$casa_card_surveilled <- renderUI({
-    d  <- selected_week_data()
+    d  <- casa_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_VCasa == "es"
     make_card(
@@ -2436,22 +2530,34 @@ server <- function(input, output) {
   })
   
   output$casa_card_tested <- renderUI({
-    d  <- selected_week_data()
+    d  <- casa_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_VCasa == "es"
     make_card(
       title    = if (es) "Participantes Muestreados" else "Tested Participants",
-      value    = scales::comma(d$tested),
-      subtitle = paste0(round(100 * d$tested / d$surveilled, 1), if (es) "% de vigilados" else "% of surveilled"),
+      value    = if (isTRUE(d$small_week)) "<5" else scales::comma(d$tested),
+      subtitle = if (isTRUE(d$small_week)) {
+        if (es) "Datos suprimidos" else "Data suppressed"
+      } else {
+        paste0(round(100 * d$tested / d$surveilled, 1), if (es) "% de vigilados" else "% of surveilled")
+      },
       color    = "#F77F00"
     )
   })
   
-  
   output$casa_card_top_pathogen <- renderUI({
-    d  <- selected_week_data()
+    d  <- casa_selected_week_data()
     req(nrow(d) > 0)
     es <- input$language_VCasa == "es"
+    
+    if (isTRUE(d$small_week)) {
+      return(make_card(
+        title    = if (es) "Patógeno Más Común" else "Most Common Pathogen",
+        value    = if (es) "Suprimido" else "Suppressed",
+        subtitle = if (es) "Menos de 5 personas muestreadas" else "Fewer than 5 people tested",
+        color    = "#D7191C"
+      ))
+    }
     
     pathogen_counts <- c(
       "Influenza A" = d$inf_a_pos,
@@ -2493,8 +2599,8 @@ server <- function(input, output) {
     
     filtered_data <- vigicasa_inc %>%
       filter(
-        week_start >= input$date_range_input_tab5[1],
-        week_start <= input$date_range_input_tab5[2]
+        week_start >= as.Date(input$date_range_input_tab5[1]),
+        week_start <= as.Date(input$date_range_input_tab5[2])
       )
     
     if (nrow(filtered_data) == 0) {
@@ -2513,7 +2619,7 @@ server <- function(input, output) {
     )
     
     label_map <- c(
-      "ari_inc_roll"     =  "ARI",
+      "ari_inc_roll"     = "ARI",
       "ali_inc_roll"     = "ALI",
       "deng_inc_roll"    = "Dengue",
       "flu_gen_inc_roll" = "Influenza A & B",
@@ -2532,6 +2638,7 @@ server <- function(input, output) {
     plot_data <- filtered_data %>%
       dplyr::select(week_start, surveilled, inf_a_pos, inf_b_pos, sars_cov2_pos, vsr_pos, tested,
                     pcr_pos, igm_pos, ns1_pos, total_tested_deng,
+                    suppress_hover, suppress_hover_deng,
                     all_of(pathogens_to_plot)) %>%
       pivot_longer(
         cols      = all_of(pathogens_to_plot),
@@ -2539,7 +2646,7 @@ server <- function(input, output) {
         values_to = "inc_value"
       ) %>%
       mutate(
-        pathogen_label = label_map[pathogen],
+        pathogen_label = unname(label_map[pathogen]),
         pos_count = case_when(
           pathogen == "flu_gen_inc_roll" ~ inf_a_pos + inf_b_pos,
           pathogen == "flua_inc_roll"    ~ inf_a_pos,
@@ -2567,6 +2674,12 @@ server <- function(input, output) {
           denom_label, denom_value, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
         )
+      ) %>%
+      mutate(
+        hide_hover = if_else(is_arbo, suppress_hover_deng, suppress_hover),
+        hover_text = if_else(hide_hover,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -2591,7 +2704,6 @@ server <- function(input, output) {
         )
     }
     
-
     p %>%
       layout(
         xaxis = list(
@@ -2638,9 +2750,9 @@ server <- function(input, output) {
         paper_bgcolor = "white"
       )
   })
-
+  
   # ---- VigiCASA Graph 2 - Pathogen positivty stacked plot  ------------------------------------------------------------------
- 
+  
   casa_footnote_co <- function(es) {
     txt <- if (isTRUE(es)) {
       "Notas:
@@ -2653,13 +2765,13 @@ server <- function(input, output) {
     }
   }
   
-   output$stacked_plot_tab5 <- renderPlotly({
+  output$stacked_plot_tab5 <- renderPlotly({
     es <- input$language_VCasa == "es"
     
     filtered_data <- vigicasa_inc_co %>%
       filter(
-        week_start >= input$date_range_input_tab5[1],
-        week_start <= input$date_range_input_tab5[2]
+        week_start >= as.Date(input$date_range_input_tab5[1]),
+        week_start <= as.Date(input$date_range_input_tab5[2])
       ) %>%
       mutate(
         neg_all = tested - (inf_a_pos + inf_b_pos + sars_cov2_pos + vsr_pos + coinfec),
@@ -2675,7 +2787,7 @@ server <- function(input, output) {
       "inf_b_pos"     = "#984EA3",
       "sars_cov2_pos" = "#377EB8",
       "vsr_pos"       = "#4DAF4A",
-      "coinfec"      =  "#652A0E",
+      "coinfec"       = "#652A0E",
       "neg_all"       = "#BDBDBD"
     )
     
@@ -2692,21 +2804,27 @@ server <- function(input, output) {
     pathogens <- c("inf_a_pos", "inf_b_pos", "sars_cov2_pos", "vsr_pos", "coinfec", "neg_all")
     
     plot_data <- filtered_data %>%
-      select(week_start, tested, all_of(pathogens)) %>%
+      select(week_start, tested, small_week, all_of(pathogens)) %>%
       pivot_longer(cols = all_of(pathogens), names_to = "pathogen", values_to = "count") %>%
       group_by(week_start) %>%
       mutate(
+        pathogen_label = unname(label_map[pathogen]),
         pct            = ifelse(tested > 0, count / tested * 100, 0),
         week_start_chr = as.character(week_start),
         hover_text     = paste0(
-          "<b>", label_map[pathogen], "</b><br>",
+          "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Cantidad: " else "Count: ", count, "<br>",
           if (es) "% de Muestreados: " else "% of Tested: ", round(pct, 1), "%<br>",
           if (es) "Total Muestreados: " else "Total Tested: ", tested
         )
       ) %>%
-      ungroup()
+      ungroup() %>%
+      mutate(
+        hover_text = if_else(small_week,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
+      )
     
     p <- plot_ly()
     
@@ -2718,16 +2836,14 @@ server <- function(input, output) {
           x            = ~week_start,
           y            = ~pct,
           type         = "bar",
-          name         = label_map[path],
-          marker       = list(color = color_map[path]),
+          name         = label_map[[path]],
+          marker       = list(color = color_map[[path]]),
           text         = ~hover_text,
           hoverinfo    = "text",
           textposition = "none"       
         )
     }
     
-
-
     p %>%
       layout(
         barmode = "stack",
@@ -2767,219 +2883,224 @@ server <- function(input, output) {
       )
   })  
   
-# ---- VigiCASA Graph 3 - Symptom Incidence plot  ------------------------------------------------------------------
-   casa_footnote_symptoms <- function(es) {
-     txt <- if (isTRUE(es)) {
-       "Notas:
+  # ---- VigiCASA Graph 3 - Symptom Incidence plot  ------------------------------------------------------------------
+  casa_footnote_symptoms <- function(es) {
+    txt <- if (isTRUE(es)) {
+      "Notas:
       1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos
       más reciente (promedio móvil de 2 semanas).
       2. No hay datos disponibles antes del 11-01-2026 (18-01-2026 para los promedios móviles) porque estos datos se
       recopilan mediante el formulario de vigilancia, que comenzó a usarse en esa fecha."
-     } else {
-       "Notes:
+    } else {
+      "Notes:
       1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data
       (2-week rolling average).
       2. No data are available prior to 01-11-2026 (01-18-2026 for rolling averages) because these data are
       collected using the surveillance form, which began on that date."
-     } }
-   
-   symptom_vars <- c(
-     "fiebre", "tos", "dolor_oido", "congestion_nasal", "escurrimiento_nasal",
-     "dolor_garganta", "vomito_despues", "silbido_respiro", "dificultad_respirar",
-     "dolor_muscular", "dolor_cabeza", "dolor_articular", "sarpullido", "ojos_rojos",
-     "articulares_hinchados", "dolor_ojos", "diarrea", "fatiga", "perdida_peso",
-     "convulsiones", "labios_azules", "perdida_gusto", "dolor_cuerpo", "dolor_hueso",
-     "irritabilidad", "letargo", "dificultad_comer", "ili"
-   )
-   
-   symptom_label_map <- c(
-     fiebre                = "Fiebre",
-     tos                   = "Tos",
-     dolor_oido            = "Dolor de Oído",
-     congestion_nasal      = "Congestión Nasal",
-     escurrimiento_nasal   = "Escurrimiento Nasal",
-     dolor_garganta        = "Dolor de Garganta",
-     vomito_despues        = "Vómito",
-     silbido_respiro       = "Silbido al Respirar",
-     dificultad_respirar   = "Dificultad para Respirar",
-     dolor_muscular        = "Dolor Muscular",
-     dolor_cabeza          = "Dolor de Cabeza",
-     dolor_articular       = "Dolor Articular",
-     sarpullido            = "Sarpullido",
-     ojos_rojos            = "Ojos Rojos",
-     articulares_hinchados = "Articulaciones Hinchadas",
-     dolor_ojos            = "Dolor de Ojos",
-     diarrea               = "Diarrea",
-     fatiga                = "Fatiga",
-     perdida_peso          = "Pérdida de Peso",
-     convulsiones          = "Convulsiones",
-     labios_azules         = "Labios Azules",
-     perdida_gusto         = "Pérdida del Gusto",
-     dolor_cuerpo          = "Dolor de Cuerpo",
-     dolor_hueso           = "Dolor de Hueso",
-     irritabilidad         = "Irritabilidad",
-     letargo               = "Letargo",
-     dificultad_comer      = "Dificultad para Comer",
-     ili                   = "ILI",
-     ari                   = "IRA"
-   )
-   
-   symptom_label_map_en <- c(
-     fiebre                = "Fever",
-     tos                   = "Cough",
-     dolor_oido            = "Ear Pain",
-     congestion_nasal      = "Nasal Congestion",
-     escurrimiento_nasal   = "Runny Nose",
-     dolor_garganta        = "Sore Throat",
-     vomito_despues        = "Vomiting",
-     silbido_respiro       = "Wheezing",
-     dificultad_respirar   = "Difficulty Breathing",
-     dolor_muscular        = "Muscle Pain",
-     dolor_cabeza          = "Headache",
-     dolor_articular       = "Joint Pain",
-     sarpullido            = "Rash",
-     ojos_rojos            = "Red Eyes",
-     articulares_hinchados = "Swollen Joints",
-     dolor_ojos            = "Eye Pain",
-     diarrea               = "Diarrhea",
-     fatiga                = "Fatigue",
-     perdida_peso          = "Weight Loss",
-     convulsiones          = "Convulsions",
-     labios_azules         = "Blue Lips",
-     perdida_gusto         = "Loss of Taste",
-     dolor_cuerpo          = "Body Pain",
-     dolor_hueso           = "Bone Pain",
-     irritabilidad         = "Irritability",
-     letargo               = "Lethargy",
-     dificultad_comer      = "Difficulty Eating",
-     ili                   = "ILI",
-     ari                   = "ARI"
-   )
-   
-   symptom_color_map <- setNames(
-     colorRampPalette(RColorBrewer::brewer.pal(8, "Set2"))(length(symptom_vars)),
-     symptom_vars
-   )
-   symptom_color_map <- c(symptom_color_map, ari = "#A65628")
-   
-   
-   output$symptoms_tab5_select_ui <- renderUI({
-     es <- input$language_VCasa == "es"
-     labels <- if (es) symptom_label_map else symptom_label_map_en
-     
-     selectizeInput(
-       "symptoms_tab5",
-       if (es) "Síntomas / Symptoms (Promedio móvil de 3 semanas):" else "Symptoms (3-week Rolling Average):",
-       choices  = setNames(names(labels), labels),
-       selected = c("fiebre", "tos", "congestion_nasal", "dolor_garganta", "diarrea", "fatiga", "ili"),
-       multiple = TRUE
-     )
-   })
-   
-   output$symptom_inc_plot_tab5 <- renderPlotly({
-     es <- input$language_VCasa == "es"
-     selected_symptoms <- input$symptoms_tab5
-     
-     if (is.null(selected_symptoms) || length(selected_symptoms) == 0) {
-       return(plotly_empty() %>% layout(title = if (es) "Selecciona al menos un síntoma" else "Select at least one symptom"))
-     }
-     
-     filtered_data <- symptom_incidence %>%
-       left_join(
-         vigicasa_inc %>% dplyr::select(week_start, ari = tested, ari_inc_roll),
-         by = "week_start"
-       ) %>%
-       filter(
-         week_start >= input$date_range_input_tab5[1],
-         week_start <= input$date_range_input_tab5[2]
-       )
-     
-     if (nrow(filtered_data) == 0) {
-       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available for this selection"))
-     }
-     
-     roll_cols <- paste0(selected_symptoms, "_inc_roll")
-     labels <- if (es) symptom_label_map else symptom_label_map_en
-     
-     plot_data <- filtered_data %>%
-       select(week_start, surveilled, all_of(selected_symptoms), all_of(roll_cols)) %>%
-       pivot_longer(
-         cols      = all_of(roll_cols),
-         names_to  = "symptom_col",
-         values_to = "inc_value"
-       ) %>%
-       mutate(
-         symptom       = sub("_inc_roll$", "", symptom_col),
-         symptom_label = labels[symptom],
-         raw_count     = mapply(function(sym, wk) {
-           filtered_data[[sym]][filtered_data$week_start == wk][1]
-         }, symptom, week_start),
-         week_start_chr = as.character(week_start),
-         hover_text = paste0(
-           "<b>", symptom_label, "</b><br>",
-           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
-           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
-           if (es) "Vigilados: " else "Surveilled: ", surveilled
-         )
-       )
-     
-     p <- plot_ly()
-     
-     for (sym in selected_symptoms) {
-       df_sym <- plot_data %>% dplyr::filter(symptom == sym)
-       
-       p <- p %>%
-         add_trace(
-           data      = df_sym,
-           x         = ~week_start,
-           y         = ~inc_value,
-           type      = "scatter",
-           mode      = "lines+markers",
-           name      = labels[[sym]],
-           line      = list(color = symptom_color_map[[sym]], width = 2),
-           marker    = list(color = symptom_color_map[[sym]], size = 5),
-           text      = ~hover_text,
-           hoverinfo = "text"
-         )
-     }
-     
-     
-     
-     p %>%
-       layout(
-         xaxis = list(
-           title      = if (es) "Semana" else "Week",
-           type       = "date",
-           tickformat = "%b %Y",
-           dtick      = "M1",
-           tickangle  = -45,
-           tickfont   = list(size = 10)
-         ),
-         yaxis         = list(
-           title = if (es) "Casos por 1,000 Personas" else "Cases per 1,000 People"
-         ),
-         annotations   = list(
-           list(
-             text      = casa_footnote_symptoms(es),
-             x         = 0,
-             y         = -0.35,
-             xref      = "paper",
-             yref      = "paper",
-             xanchor   = "left",
-             yanchor   = "top",
-             showarrow = FALSE,
-             align     = "left",
-             font      = list(size = 10, color = "gray")
-           )
-         ),
-         legend        = list(orientation = "h", x = 0, y = -0.25, xanchor = "left", yanchor = "top", font = list(size = 11)),
-         hovermode     = "closest",
-         margin        = list(b = 180, t = 40, l = 60, r = 20),
-         plot_bgcolor  = "white",
-         paper_bgcolor = "white"
-       )
-   })
+    } }
+  
+  symptom_vars <- c(
+    "fiebre", "tos", "dolor_oido", "congestion_nasal", "escurrimiento_nasal",
+    "dolor_garganta", "vomito_despues", "silbido_respiro", "dificultad_respirar",
+    "dolor_muscular", "dolor_cabeza", "dolor_articular", "sarpullido", "ojos_rojos",
+    "articulares_hinchados", "dolor_ojos", "diarrea", "fatiga", "perdida_peso",
+    "convulsiones", "labios_azules", "perdida_gusto", "dolor_cuerpo", "dolor_hueso",
+    "irritabilidad", "letargo", "dificultad_comer", "ili"
+  )
+  
+  symptom_label_map <- c(
+    fiebre                = "Fiebre",
+    tos                   = "Tos",
+    dolor_oido            = "Dolor de Oído",
+    congestion_nasal      = "Congestión Nasal",
+    escurrimiento_nasal   = "Escurrimiento Nasal",
+    dolor_garganta        = "Dolor de Garganta",
+    vomito_despues        = "Vómito",
+    silbido_respiro       = "Silbido al Respirar",
+    dificultad_respirar   = "Dificultad para Respirar",
+    dolor_muscular        = "Dolor Muscular",
+    dolor_cabeza          = "Dolor de Cabeza",
+    dolor_articular       = "Dolor Articular",
+    sarpullido            = "Sarpullido",
+    ojos_rojos            = "Ojos Rojos",
+    articulares_hinchados = "Articulaciones Hinchadas",
+    dolor_ojos            = "Dolor de Ojos",
+    diarrea               = "Diarrea",
+    fatiga                = "Fatiga",
+    perdida_peso          = "Pérdida de Peso",
+    convulsiones          = "Convulsiones",
+    labios_azules         = "Labios Azules",
+    perdida_gusto         = "Pérdida del Gusto",
+    dolor_cuerpo          = "Dolor de Cuerpo",
+    dolor_hueso           = "Dolor de Hueso",
+    irritabilidad         = "Irritabilidad",
+    letargo               = "Letargo",
+    dificultad_comer      = "Dificultad para Comer",
+    ili                   = "ILI",
+    ari                   = "IRA"
+  )
+  
+  symptom_label_map_en <- c(
+    fiebre                = "Fever",
+    tos                   = "Cough",
+    dolor_oido            = "Ear Pain",
+    congestion_nasal      = "Nasal Congestion",
+    escurrimiento_nasal   = "Runny Nose",
+    dolor_garganta        = "Sore Throat",
+    vomito_despues        = "Vomiting",
+    silbido_respiro       = "Wheezing",
+    dificultad_respirar   = "Difficulty Breathing",
+    dolor_muscular        = "Muscle Pain",
+    dolor_cabeza          = "Headache",
+    dolor_articular       = "Joint Pain",
+    sarpullido            = "Rash",
+    ojos_rojos            = "Red Eyes",
+    articulares_hinchados = "Swollen Joints",
+    dolor_ojos            = "Eye Pain",
+    diarrea               = "Diarrhea",
+    fatiga                = "Fatigue",
+    perdida_peso          = "Weight Loss",
+    convulsiones          = "Convulsions",
+    labios_azules         = "Blue Lips",
+    perdida_gusto         = "Loss of Taste",
+    dolor_cuerpo          = "Body Pain",
+    dolor_hueso           = "Bone Pain",
+    irritabilidad         = "Irritability",
+    letargo               = "Lethargy",
+    dificultad_comer      = "Difficulty Eating",
+    ili                   = "ILI",
+    ari                   = "ARI"
+  )
+  
+  symptom_color_map <- setNames(
+    colorRampPalette(RColorBrewer::brewer.pal(8, "Set2"))(length(symptom_vars)),
+    symptom_vars
+  )
+  symptom_color_map <- c(symptom_color_map, ari = "#A65628")
+  
+  
+  output$symptoms_tab5_select_ui <- renderUI({
+    es <- input$language_VCasa == "es"
+    labels <- if (es) symptom_label_map else symptom_label_map_en
+    
+    selectizeInput(
+      "symptoms_tab5",
+      if (es) "Síntomas / Symptoms (Promedio móvil de 3 semanas):" else "Symptoms (3-week Rolling Average):",
+      choices  = setNames(names(labels), labels),
+      selected = c("fiebre", "tos", "congestion_nasal", "dolor_garganta", "diarrea", "fatiga", "ili"),
+      multiple = TRUE
+    )
+  })
+  
+  output$symptom_inc_plot_tab5 <- renderPlotly({
+    es <- input$language_VCasa == "es"
+    selected_symptoms <- input$symptoms_tab5
+    
+    if (is.null(selected_symptoms) || length(selected_symptoms) == 0) {
+      return(plotly_empty() %>% layout(title = if (es) "Selecciona al menos un síntoma" else "Select at least one symptom"))
+    }
+    
+    filtered_data <- symptom_incidence %>%
+      mutate(week_start = as.Date(week_start)) %>%
+      left_join(
+        vigicasa_inc %>% dplyr::select(week_start, ari = tested, ari_inc_roll, suppress_hover),
+        by = "week_start"
+      ) %>%
+      mutate(suppress_hover = coalesce(suppress_hover, TRUE)) %>%
+      filter(
+        week_start >= as.Date(input$date_range_input_tab5[1]),
+        week_start <= as.Date(input$date_range_input_tab5[2])
+      )
+    
+    if (nrow(filtered_data) == 0) {
+      return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available for this selection"))
+    }
+    
+    roll_cols <- paste0(selected_symptoms, "_inc_roll")
+    labels <- if (es) symptom_label_map else symptom_label_map_en
+    
+    plot_data <- filtered_data %>%
+      select(week_start, surveilled, suppress_hover, all_of(selected_symptoms), all_of(roll_cols)) %>%
+      pivot_longer(
+        cols      = all_of(roll_cols),
+        names_to  = "symptom_col",
+        values_to = "inc_value"
+      ) %>%
+      mutate(
+        symptom       = sub("_inc_roll$", "", symptom_col),
+        symptom_label = unname(labels[symptom]),
+        raw_count     = mapply(function(sym, wk) {
+          filtered_data[[sym]][filtered_data$week_start == wk][1]
+        }, symptom, week_start),
+        week_start_chr = as.character(week_start),
+        hover_text = paste0(
+          "<b>", symptom_label, "</b><br>",
+          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
+          if (es) "Casos: " else "Cases: ", raw_count, "<br>",
+          if (es) "Vigilados: " else "Surveilled: ", surveilled
+        )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(symptom_label, week_start_chr, es),
+                             hover_text)
+      )
+    
+    p <- plot_ly()
+    
+    for (sym in selected_symptoms) {
+      df_sym <- plot_data %>% dplyr::filter(symptom == sym)
+      
+      p <- p %>%
+        add_trace(
+          data      = df_sym,
+          x         = ~week_start,
+          y         = ~inc_value,
+          type      = "scatter",
+          mode      = "lines+markers",
+          name      = labels[[sym]],
+          line      = list(color = symptom_color_map[[sym]], width = 2),
+          marker    = list(color = symptom_color_map[[sym]], size = 5),
+          text      = ~hover_text,
+          hoverinfo = "text"
+        )
+    }
+    
+    p %>%
+      layout(
+        xaxis = list(
+          title      = if (es) "Semana" else "Week",
+          type       = "date",
+          tickformat = "%b %Y",
+          dtick      = "M1",
+          tickangle  = -45,
+          tickfont   = list(size = 10)
+        ),
+        yaxis         = list(
+          title = if (es) "Casos por 1,000 Personas" else "Cases per 1,000 People"
+        ),
+        annotations   = list(
+          list(
+            text      = casa_footnote_symptoms(es),
+            x         = 0,
+            y         = -0.35,
+            xref      = "paper",
+            yref      = "paper",
+            xanchor   = "left",
+            yanchor   = "top",
+            showarrow = FALSE,
+            align     = "left",
+            font      = list(size = 10, color = "gray")
+          )
+        ),
+        legend        = list(orientation = "h", x = 0, y = -0.25, xanchor = "left", yanchor = "top", font = list(size = 11)),
+        hovermode     = "closest",
+        margin        = list(b = 180, t = 40, l = 60, r = 20),
+        plot_bgcolor  = "white",
+        paper_bgcolor = "white"
+      )
+  })
   # ---- VigiCASA Definitions ------------------------------------------------------------------
   
   
@@ -2997,6 +3118,8 @@ server <- function(input, output) {
       )
     )
   })
+  
+  
   # --------------------------------------------------------------------------
   #                        TAB 5b - VIGICASA PATHOGEN DEEP DIVE
   # --------------------------------------------------------------------------
@@ -3024,7 +3147,6 @@ server <- function(input, output) {
     )
   })
   
-
   output$tab5b_age_incidence_title <- renderUI({
     es    <- input$language_tab5b == "es"
     label <- pathogen_label(input$pathogen_tab5b, es)
@@ -3088,6 +3210,7 @@ server <- function(input, output) {
            "flu_gen" = "flu_gen_inc_roll",
            "scv2"    = "scv2_inc_roll",
            "rsv"     = "rsv_inc_roll",
+           "ili"     = "ari_inc_roll",
            "ari"     = "ari_inc_roll",
            "deng"    = "deng_inc_roll",
            "ali"     = "ali_inc_roll"
@@ -3134,24 +3257,92 @@ server <- function(input, output) {
            NULL   
     )
   }
-
-    municipio_label_map <- c(
-    "Coatepeque" = "Coatepeque",
-    "La Blanca" = "La Blanca",
-    "Caballo Blanco - (Valle Lirio)" = "Caballo Blanco - (Valle Lirio)"
+  
+  casa_pos_count <- function(d, p_key) {
+    get_col <- function(nm) if (nm %in% names(d)) as.numeric(d[[nm]]) else rep(NA_real_, nrow(d))
+    switch(p_key,
+           "flua"    = get_col("inf_a_pos"),
+           "flub"    = get_col("inf_b_pos"),
+           "flu_gen" = get_col("inf_a_pos") + get_col("inf_b_pos"),
+           "scv2"    = get_col("sars_cov2_pos"),
+           "rsv"     = get_col("vsr_pos"),
+           "ili"     = get_col("tested"),
+           "deng"    = get_col("pcr_pos") + get_col("igm_pos") + get_col("ns1_pos"),
+           "ali"     = get_col("total_tested_deng"),
+           rep(NA_real_, nrow(d)))
+  }
+  
+  casa_tested_count <- function(d, p_key) {
+    col <- if (p_key %in% c("deng", "ali")) "total_tested_deng" else "tested"
+    if (col %in% names(d)) as.numeric(d[[col]]) else rep(NA_real_, nrow(d))
+  }
+  
+  casa_count_lines <- function(pos, tested, es) {
+    paste0(
+      ifelse(is.na(pos), "",
+             paste0(if (es) "Pruebas Positivas: " else "Positive Tests: ", pos, "<br>")),
+      ifelse(is.na(tested), "",
+             paste0(if (es) "Total Muestreados: " else "Total Tested: ", tested, "<br>"))
+    )
+  }
+  
+  municipio_label_map <- c(
+    "1" = "Coatepeque",
+    "2" = "La Blanca",
+    "NA" = "NA"
   )
   
   municipio_label <- function(code) {
     code_chr <- as.character(code)
-    label <- municipio_label_map[[code_chr]]
-    if (is.null(label)) code_chr else label   
+    if (!is.na(code_chr) && code_chr %in% names(municipio_label_map)) {
+      municipio_label_map[[code_chr]]
+    } else {
+      code_chr
+    }
   }
+  
+  add_strata_suppression <- function(df, group_var, count_col = "tested", threshold = casa_threshold) {
+    df <- df %>% mutate(week_start = as.Date(week_start))
+    
+    if (count_col %in% names(df)) {
+      max_week <- max(df$week_start, na.rm = TRUE)
+      df %>%
+        mutate(.n_tested = as.numeric(.data[[count_col]])) %>%
+        group_by(across(all_of(group_var))) %>%
+        complete(week_start = seq(min(week_start, na.rm = TRUE), max_week, by = "week"),
+                 fill = list(.n_tested = 0)) %>%
+        arrange(week_start, .by_group = TRUE) %>%
+        mutate(
+          small_week     = is.na(.n_tested) | .n_tested < threshold,
+          suppress_hover = small_week |
+            lag(small_week,  default = FALSE) |
+            lead(small_week, default = FALSE)
+        ) %>%
+        group_by(week_start) %>%
+        mutate(
+          small_week     = any(small_week),
+          suppress_hover = any(suppress_hover)
+        ) %>%
+        ungroup() %>%
+        select(-.n_tested)
+    } else {
+      df %>%
+        left_join(vigicasa_inc %>% dplyr::select(week_start, small_week, suppress_hover),
+                  by = "week_start") %>%
+        mutate(small_week     = coalesce(small_week, TRUE),
+               suppress_hover = coalesce(suppress_hover, TRUE))
+    }
+  }
+  
+  resp_incidence_age       <- add_strata_suppression(resp_incidence_age,       "age_grp")
+  resp_incidence_municipio <- add_strata_suppression(resp_incidence_municipio, "municipio_recent")
+  resp_incidence_sex       <- add_strata_suppression(resp_incidence_sex,       "sex")
   
   filtered_tab5b <- reactive({
     vigicasa_inc %>%
       dplyr::filter(
-        week_start >= input$date_range_tab5b[1],
-        week_start <= input$date_range_tab5b[2]
+        week_start >= as.Date(input$date_range_tab5b[1]),
+        week_start <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(week_start_chr = as.character(week_start))
   })
@@ -3169,33 +3360,39 @@ server <- function(input, output) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
-    pos_col <- pathogen_pos_col(p_key)
-    neg_col <- pathogen_neg_col(p_key)
+    is_arbo <- p_key %in% c("deng", "ali")
+    
+    d$pos_count         <- casa_pos_count(d, p_key)
+    # Dengue and ALI are tested/counted via a different sample/denominator than the respiratory panel
+    d$total_tested_path <- casa_tested_count(d, p_key)
     
     d <- d %>%
       mutate(
-        pos_count = case_when(
-          p_key == "flu_gen" ~ inf_a_pos + inf_b_pos,
-          p_key == "ili"     ~ tested,
-          p_key == "flua"    ~ inf_a_pos,
-          p_key == "flub"    ~ inf_b_pos,
-          p_key == "scv2"    ~ sars_cov2_pos,
-          p_key == "rsv"     ~ vsr_pos,
-          p_key == "deng"    ~ pcr_pos + igm_pos + ns1_pos,
-          p_key == "ali"     ~ total_tested_deng,
-          TRUE               ~ tested
-        ),
-        # Dengue and ALI are tested/counted via a different sample/denominator than the respiratory panel
-        total_tested_path = if (p_key %in% c("deng", "ali")) total_tested_deng else tested,
+        hide_week = if (is_arbo) small_week_deng else small_week,
+        pct_pos   = ifelse(total_tested_path > 0, round(100 * pos_count / total_tested_path, 1), NA),
         hover_tested = paste0(
           "<b>", if (es) "Semana:" else "Week:", "</b> ", week_start_chr, "<br>",
-          "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path
+          "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path, "<br>",
+          "<b>", if (es) "Total Positivos:" else "Total Positive:", "</b> ", pos_count, "<br>",
+          "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
         ),
         hover_pos = paste0(
           "<b>", if (es) "Semana:" else "Week:", "</b> ", week_start_chr, "<br>",
           "<b>", if (es) "Total Positivos:" else "Total Positive:", "</b> ", pos_count, "<br>",
-          "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path
+          "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path, "<br>",
+          "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
         )
+      ) %>%
+      mutate(
+        hover_tested      = if_else(hide_week,
+                                    gihsn_suppressed_hover(if (es) "Total Muestreados" else "Total Tested",
+                                                           week_start_chr, es),
+                                    hover_tested),
+        hover_pos         = if_else(hide_week,
+                                    gihsn_suppressed_hover(label, week_start_chr, es),
+                                    hover_pos),
+        total_tested_path = if_else(hide_week, NA_real_, total_tested_path),
+        pos_count         = if_else(hide_week, NA_real_, pos_count)
       )
     
     plot_ly(d, x = ~week_start) %>%
@@ -3251,8 +3448,6 @@ server <- function(input, output) {
       before the surveillance form was in use."
     }  }
   
-  
-  
   output$incidence_plot_tab5b <- renderPlotly({
     es       <- input$language_tab5b == "es"
     p_key    <- input$pathogen_tab5b
@@ -3261,27 +3456,42 @@ server <- function(input, output) {
     label    <- pathogen_label(p_key, es)
     col_roll <- pathogen_inc_roll_col(p_key)
     col_raw  <- pathogen_inc_col(p_key)
+    is_arbo  <- p_key %in% c("deng", "ali")
     
     if (nrow(d) == 0) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
-    if (!(col_roll %in% names(d))) {
+    if (is.null(col_roll) || !(col_roll %in% names(d))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos aún no disponibles") else paste(label, "- data not yet available")))
     }
     
-    has_raw <- col_raw %in% names(d)
+    has_raw <- !is.null(col_raw) && col_raw %in% names(d)
+    
+    d$pos_n    <- casa_pos_count(d, p_key)
+    d$tested_n <- casa_tested_count(d, p_key)
     
     d <- d %>%
       mutate(
-        inc_roll   = .data[[col_roll]],
-        hover_roll = paste0(
+        hide_week   = if (is_arbo) small_week_deng else small_week,
+        hide_roll   = if (is_arbo) suppress_hover_deng else suppress_hover,
+        count_lines = casa_count_lines(pos_n, tested_n, es),
+        inc_roll    = .data[[col_roll]],
+        hover_roll  = paste0(
           "<b>", label, " — ", if (es) "promedio móvil" else "rolling avg", "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_roll, 2), "<br>",
+          count_lines,
           if (es) "Vigilados: " else "Surveilled: ", surveilled
         )
+      ) %>%
+      mutate(
+        hover_roll = if_else(hide_roll,
+                             gihsn_suppressed_hover(
+                               paste0(label, " — ", if (es) "promedio móvil" else "rolling avg"),
+                               week_start_chr, es),
+                             hover_roll)
       )
     
     if (has_raw) {
@@ -3292,8 +3502,16 @@ server <- function(input, output) {
             "<b>", label, " — ", if (es) "semanal" else "weekly", "</b><br>",
             if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
             if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_raw, 2), "<br>",
+            count_lines,
             if (es) "Vigilados: " else "Surveilled: ", surveilled
           )
+        ) %>%
+        mutate(
+          hover_raw = if_else(hide_week,
+                              gihsn_suppressed_hover(
+                                paste0(label, " — ", if (es) "semanal" else "weekly"),
+                                week_start_chr, es),
+                              hover_raw)
         )
     }
     
@@ -3322,7 +3540,6 @@ server <- function(input, output) {
           hoverinfo = "text"
         )
     }
-    
     
     p %>%
       layout(
@@ -3365,8 +3582,6 @@ server <- function(input, output) {
     "65+"   = "#984EA3"
   )
   
-
-  
   output$age_incidence_plot_tab5b <- renderPlotly({
     es       <- input$language_tab5b == "es"
     p_key    <- input$pathogen_tab5b
@@ -3374,20 +3589,20 @@ server <- function(input, output) {
     col_roll <- pathogen_inc_roll_col(p_key)
     col_raw  <- pathogen_inc_col(p_key)       
     
-    
-    if (!(col_roll %in% names(resp_incidence_age)) || !(col_raw %in% names(resp_incidence_age))) {
+    if (is.null(col_roll) || is.null(col_raw) ||
+        !(col_roll %in% names(resp_incidence_age)) || !(col_raw %in% names(resp_incidence_age))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por edad aún no disponibles") else paste(label, "- age-stratified data not yet available")))
     }
     
     d <- resp_incidence_age %>%
       filter(
-        week_start >= input$date_range_tab5b[1],
-        week_start <= input$date_range_tab5b[2]
+        week_start >= as.Date(input$date_range_tab5b[1]),
+        week_start <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(
-        inc_roll      = .data[[col_roll]],
-        inc_raw       = .data[[col_raw]],
+        inc_roll       = .data[[col_roll]],
+        inc_raw        = .data[[col_raw]],
         week_start_chr = as.character(week_start)
       )
     
@@ -3395,6 +3610,9 @@ server <- function(input, output) {
       return(plotly_empty() %>%
                layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
+    
+    d$pos_n    <- casa_pos_count(d, p_key)
+    d$tested_n <- casa_tested_count(d, p_key)
     
     age_levels <- c("0-4", "5-24", "25-49", "50-64", "65+")
     
@@ -3413,8 +3631,13 @@ server <- function(input, output) {
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
           round(inc_roll, 2), "<br>",
+          casa_count_lines(pos_n, tested_n, es),
           if (es) "Vigilados: " else "Surveilled: ", surveilled
-        ))
+        )) %>%
+        dplyr::mutate(hover_text = if_else(suppress_hover,
+                                           gihsn_suppressed_hover(paste0(label, " | ", ag),
+                                                                  week_start_chr, es),
+                                           hover_text))
       
       # Rolling avg — solid line
       p <- p %>%
@@ -3465,22 +3688,21 @@ server <- function(input, output) {
     )
   })
   
-  
   output$municipio_incidence_plot_tab5b <- renderPlotly({
     es       <- input$language_tab5b == "es"
     p_key    <- input$pathogen_tab5b
     label    <- pathogen_label(p_key, es)
     col_roll <- pathogen_inc_roll_col(p_key)
     
-    if (!(col_roll %in% names(resp_incidence_municipio))) {
+    if (is.null(col_roll) || !(col_roll %in% names(resp_incidence_municipio))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por municipio aún no disponibles") else paste(label, "- municipality-stratified data not yet available")))
     }
     
     d <- resp_incidence_municipio %>%
       filter(
-        week_start >= input$date_range_tab5b[1],
-        week_start <= input$date_range_tab5b[2]
+        week_start >= as.Date(input$date_range_tab5b[1]),
+        week_start <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(
         inc_roll       = .data[[col_roll]],
@@ -3492,9 +3714,13 @@ server <- function(input, output) {
                layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
+    d$pos_n    <- casa_pos_count(d, p_key)
+    d$tested_n <- casa_tested_count(d, p_key)
+    
     municipio_levels  <- sort(unique(d$municipio_recent))
     municipio_palette <- setNames(
-      c("#1B9E77", "#D95F02", "#7570B3")[seq_along(municipio_levels)],
+      rep_len(c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02"),
+              length(municipio_levels)),
       municipio_levels
     )
     
@@ -3507,6 +3733,20 @@ server <- function(input, output) {
       
       if (nrow(d_mun) == 0) next
       
+      d_mun <- d_mun %>%
+        mutate(hover_text = paste0(
+          "<b>", label, " | ", mun_label, "</b><br>",
+          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
+          round(inc_roll, 2), "<br>",
+          casa_count_lines(pos_n, tested_n, es),
+          if (es) "Vigilados: " else "Surveilled: ", surveilled
+        )) %>%
+        mutate(hover_text = if_else(suppress_hover,
+                                    gihsn_suppressed_hover(paste0(label, " | ", mun_label),
+                                                           week_start_chr, es),
+                                    hover_text))
+      
       p <- p %>%
         add_trace(
           data        = d_mun,
@@ -3518,17 +3758,10 @@ server <- function(input, output) {
           legendgroup = mun,
           line        = list(color = color, width = 2, dash = "solid"),
           marker      = list(color = color, size = 4),
-          text        = ~paste0(
-            "<b>", label, " | ", mun_label, "</b><br>",
-            if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-            if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
-            round(inc_roll, 2), "<br>",
-            if (es) "Vigilados: " else "Surveilled: ", surveilled
-          ),
+          text        = ~hover_text,
           hoverinfo   = "text"
         )
     }
-    
     
     p %>% layout(
       xaxis = list(
@@ -3560,20 +3793,18 @@ server <- function(input, output) {
       plot_bgcolor  = "white",
       paper_bgcolor = "white"
     )
-      
+    
   })  # closes municipio_incidence_plot_tab5b
   
   # --- Sex stratification -----------------------------------------------------
   
-
-  
   sex_label <- function(code, es) {
     code_chr <- as.character(code)
-    lbl <- c(
+    lbl_map  <- c(
       "Male"   = if (es) "Masculino" else "Male",
       "Female" = if (es) "Femenino"  else "Female"
-    )[[code_chr]]
-    if (is.null(lbl)) code_chr else lbl   # fall back to raw code if not mapped
+    )
+    if (!is.na(code_chr) && code_chr %in% names(lbl_map)) lbl_map[[code_chr]] else code_chr   # fall back to raw code if not mapped
   }
   
   sex_colors <- c(
@@ -3587,15 +3818,15 @@ server <- function(input, output) {
     label    <- pathogen_label(p_key, es)
     col_roll <- pathogen_inc_roll_col(p_key)
     
-    if (!(col_roll %in% names(resp_incidence_sex))) {
+    if (is.null(col_roll) || !(col_roll %in% names(resp_incidence_sex))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por sexo aún no disponibles") else paste(label, "- sex-stratified data not yet available")))
     }
     
     d <- resp_incidence_sex %>%
       filter(
-        week_start >= input$date_range_tab5b[1],
-        week_start <= input$date_range_tab5b[2]
+        week_start >= as.Date(input$date_range_tab5b[1]),
+        week_start <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(
         inc_roll       = .data[[col_roll]],
@@ -3606,6 +3837,9 @@ server <- function(input, output) {
       return(plotly_empty() %>%
                layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
+    
+    d$pos_n    <- casa_pos_count(d, p_key)
+    d$tested_n <- casa_tested_count(d, p_key)
     
     sex_levels <- sort(unique(d$sex))
     
@@ -3618,6 +3852,20 @@ server <- function(input, output) {
       
       if (nrow(d_sx) == 0) next
       
+      d_sx <- d_sx %>%
+        mutate(hover_text = paste0(
+          "<b>", label, " | ", sx_label, "</b><br>",
+          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
+          round(inc_roll, 2), "<br>",
+          casa_count_lines(pos_n, tested_n, es),
+          if (es) "Vigilados: " else "Surveilled: ", surveilled
+        )) %>%
+        mutate(hover_text = if_else(suppress_hover,
+                                    gihsn_suppressed_hover(paste0(label, " | ", sx_label),
+                                                           week_start_chr, es),
+                                    hover_text))
+      
       p <- p %>%
         add_trace(
           data        = d_sx,
@@ -3629,18 +3877,10 @@ server <- function(input, output) {
           legendgroup = sx,
           line        = list(color = color, width = 2, dash = "solid"),
           marker      = list(color = color, size = 4),
-          text        = ~paste0(
-            "<b>", label, " | ", sx_label, "</b><br>",
-            if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-            if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
-            round(inc_roll, 2), "<br>",
-            if (es) "Vigilados: " else "Surveilled: ", surveilled
-          ),
+          text        = ~hover_text,
           hoverinfo   = "text"
         )
     }
-    
-  
     
     p %>% layout(
       xaxis = list(
@@ -3672,9 +3912,7 @@ server <- function(input, output) {
       plot_bgcolor  = "white",
       paper_bgcolor = "white"
     )
-  })  
-
-  
+  })
   # --------------------------------------------------------------------------
   #                             VIGIFINCA
   # --------------------------------------------------------------------------
@@ -3729,14 +3967,64 @@ server <- function(input, output) {
     gsub("\\s*\n\\s*", "<br>", txt)
   }
   
+  finca_threshold <- 5
+  
+  add_finca_suppression <- function(df, threshold = finca_threshold) {
+    df <- df %>%
+      mutate(week_start   = as.Date(week_start),
+             total_tested = as.numeric(total_tested))
+    
+    max_week <- max(df$week_start, na.rm = TRUE)
+    
+    df %>%
+      group_by(lugar, source) %>%
+      complete(week_start = seq(min(week_start, na.rm = TRUE), max_week, by = "week"),
+               fill = list(total_tested = 0)) %>%
+      arrange(week_start, .by_group = TRUE) %>%
+      mutate(
+        small_week     = is.na(total_tested) | total_tested < threshold,
+        suppress_hover = small_week |
+          lag(small_week,  default = FALSE) |
+          lead(small_week, default = FALSE)
+      ) %>%
+      group_by(source, week_start) %>%
+      mutate(
+        small_week     = any(small_week),
+        suppress_hover = any(suppress_hover)
+      ) %>%
+      ungroup()
+  }
+  
+  vigifinca_results_roll <- add_finca_suppression(vigifinca_results_roll)
+  
+  finca_flags <- function(src) {
+    vigifinca_results_roll %>%
+      filter(source == src) %>%
+      dplyr::select(lugar, week_start, small_week, suppress_hover)
+  }
+  
+  finca_get_num <- function(d, col) {
+    if (!is.null(col) && col %in% names(d)) as.numeric(d[[col]]) else rep(NA_real_, nrow(d))
+  }
+  
+  finca_count_lines <- function(pos, tested, es, roll = FALSE) {
+    sfx <- if (roll) (if (es) " (3 sem)" else " (3-wk)") else ""
+    paste0(
+      ifelse(is.na(pos), "",
+             paste0(if (es) "Pruebas Positivas" else "Positive Tests", sfx, ": ", pos, "<br>")),
+      ifelse(is.na(tested), "",
+             paste0(if (es) "Muestreados" else "Tested", sfx, ": ", tested, "<br>"))
+    )
+  }
+  
   # ---- VigiFinca Cards ------------------------------------------------------
   selected_week_data_finca <- reactive({
     d <- vigifinca_results_roll %>%
       dplyr::filter(
         lugar      == input$lugar_tab6,
         source     == "Resp",
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       )
     req(nrow(d) > 0)
     d %>% dplyr::filter(week_start == max(week_start))
@@ -3761,9 +4049,10 @@ server <- function(input, output) {
     req(nrow(d) > 0)
     es <- input$language_VFinca == "es"
     make_card(
-      title = if (es) "Participantes analizados" else "Tested Participants",
-      value = scales::comma(d$total_tested),
-      color = "#F77F00"
+      title    = if (es) "Participantes analizados" else "Tested Participants",
+      value    = if (isTRUE(d$small_week)) "<5" else scales::comma(d$total_tested),
+      subtitle = if (isTRUE(d$small_week)) (if (es) "Datos suprimidos" else "Data suppressed"),
+      color    = "#F77F00"
     )
   })
   
@@ -3771,6 +4060,15 @@ server <- function(input, output) {
     d  <- selected_week_data_finca()
     req(nrow(d) > 0)
     es <- input$language_VFinca == "es"
+    
+    if (isTRUE(d$small_week)) {
+      return(make_card(
+        title    = if (es) "Patógeno Más Común" else "Most Common Pathogen",
+        value    = if (es) "Suprimido" else "Suppressed",
+        subtitle = if (es) "Menos de 5 personas analizadas" else "Fewer than 5 people tested",
+        color    = "#D7191C"
+      ))
+    }
     
     pathogen_counts <- c(
       "Influenza A" = d$inf_a_pos,
@@ -3797,8 +4095,8 @@ server <- function(input, output) {
       filter(
         lugar      == input$lugar_tab6,
         source     == "Resp",
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       ) %>%
       mutate(
         flu_gen_pos_roll = inf_a_pos_roll + inf_b_pos_roll,
@@ -3811,8 +4109,8 @@ server <- function(input, output) {
       filter(
         lugar      == input$lugar_tab6,
         source     == "Deng",
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       ) %>%
       mutate(
         ali_inc_roll = tested_inc_roll,
@@ -3847,7 +4145,7 @@ server <- function(input, output) {
     )
     
     resp_long <- resp_data %>%
-      select(week_start, total_tested_roll, denom_roll,
+      select(week_start, total_tested_roll, denom_roll, suppress_hover,
              flu_gen_inc_roll, inf_a_pos_inc_roll, inf_b_pos_inc_roll, vsr_pos_inc_roll, scv2_pos_inc_roll, ari_inc_roll,
              flu_gen_pos_roll, inf_a_pos_roll, inf_b_pos_roll, vsr_pos_roll, scv2_pos_roll, ari_roll) %>%
       pivot_longer(
@@ -3857,20 +4155,20 @@ server <- function(input, output) {
       ) %>%
       mutate(
         pos_count = case_when(
-          pathogen == "flu_gen_inc_roll"   ~ flu_gen_pos_roll,
-          pathogen == "inf_a_pos_inc_roll" ~ inf_a_pos_roll,
-          pathogen == "inf_b_pos_inc_roll" ~ inf_b_pos_roll,
-          pathogen == "scv2_pos_inc_roll"  ~ scv2_pos_roll,
-          pathogen == "vsr_pos_inc_roll"   ~ vsr_pos_roll,
-          pathogen == "ari_inc_roll"       ~ ari_roll,
+          pathogen == "flu_gen_inc_roll"   ~ as.numeric(flu_gen_pos_roll),
+          pathogen == "inf_a_pos_inc_roll" ~ as.numeric(inf_a_pos_roll),
+          pathogen == "inf_b_pos_inc_roll" ~ as.numeric(inf_b_pos_roll),
+          pathogen == "scv2_pos_inc_roll"  ~ as.numeric(scv2_pos_roll),
+          pathogen == "vsr_pos_inc_roll"   ~ as.numeric(vsr_pos_roll),
+          pathogen == "ari_inc_roll"       ~ as.numeric(ari_roll),
           TRUE ~ NA_real_
         ),
         tested_roll = total_tested_roll
       ) %>%
-      select(week_start, pathogen, inc_value, pos_count, tested_roll, denom_roll)
+      select(week_start, pathogen, inc_value, pos_count, tested_roll, denom_roll, suppress_hover)
     
     deng_long <- deng_data %>%
-      select(week_start, total_tested_roll, denom_roll,
+      select(week_start, total_tested_roll, denom_roll, suppress_hover,
              igm_pos_inc_roll, ali_inc_roll, igm_pos_roll, ali_roll) %>%
       pivot_longer(
         cols      = c(igm_pos_inc_roll, ali_inc_roll),
@@ -3879,17 +4177,17 @@ server <- function(input, output) {
       ) %>%
       mutate(
         pos_count = case_when(
-          pathogen == "igm_pos_inc_roll" ~ igm_pos_roll,
-          pathogen == "ali_inc_roll"     ~ ali_roll,
+          pathogen == "igm_pos_inc_roll" ~ as.numeric(igm_pos_roll),
+          pathogen == "ali_inc_roll"     ~ as.numeric(ali_roll),
           TRUE ~ NA_real_
         ),
         tested_roll = total_tested_roll
       ) %>%
-      select(week_start, pathogen, inc_value, pos_count, tested_roll, denom_roll)
+      select(week_start, pathogen, inc_value, pos_count, tested_roll, denom_roll, suppress_hover)
     
     plot_data <- bind_rows(resp_long, deng_long) %>%
       mutate(
-        pathogen_label  = label_map[pathogen],
+        pathogen_label  = unname(label_map[pathogen]),
         inc_value_per1k = inc_value * 1000,
         week_start_chr  = as.character(week_start),
         hover_text = paste0(
@@ -3900,6 +4198,11 @@ server <- function(input, output) {
           if (es) "Muestreados (3 sem): " else "Tested (3-wk): ", tested_roll, "<br>",
           if (es) "Denominador Poblacional (3 sem): " else "Population Denom (3-wk): ", denom_roll
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -3922,10 +4225,10 @@ server <- function(input, output) {
           y         = ~inc_value_per1k,
           type      = "scatter",
           mode      = "lines+markers",
-          name      = label_map[path],
+          name      = label_map[[path]],
           yaxis     = if (path %in% y2_paths) "y2" else "y",
-          line      = list(color = color_map[path], width = 2, dash = line_style),
-          marker    = list(color = color_map[path], size = 5),
+          line      = list(color = color_map[[path]], width = 2, dash = line_style),
+          marker    = list(color = color_map[[path]], size = 5),
           text      = ~hover_text,
           hoverinfo = "text"
         )
@@ -3988,8 +4291,8 @@ server <- function(input, output) {
       filter(
         lugar      == input$lugar_tab6,
         source     == "Resp",
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       ) %>%
       mutate(
         neg_all = total_tested - (inf_a_pos + inf_b_pos + vsr_pos + scv2_pos),
@@ -4020,21 +4323,27 @@ server <- function(input, output) {
     pathogens <- c("inf_a_pos", "inf_b_pos", "scv2_pos", "vsr_pos", "neg_all")
     
     plot_data <- filtered_data %>%
-      select(week_start, total_tested, all_of(pathogens)) %>%
+      select(week_start, total_tested, small_week, all_of(pathogens)) %>%
       pivot_longer(cols = all_of(pathogens), names_to = "pathogen", values_to = "count") %>%
       group_by(week_start) %>%
       mutate(
+        pathogen_label = unname(label_map[pathogen]),
         pct            = ifelse(total_tested > 0, count / total_tested * 100, 0),
         week_start_chr = as.character(week_start),
         hover_text = paste0(
-          "<b>", label_map[pathogen], "</b><br>",
+          "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Cantidad: " else "Count: ", count, "<br>",
           if (es) "% de Muestreados: " else "% of Tested: ", round(pct, 1), "%<br>",
           if (es) "Total Muestreados: " else "Total Tested: ", total_tested
         )
       ) %>%
-      ungroup()
+      ungroup() %>%
+      mutate(
+        hover_text = if_else(small_week,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
+      )
     
     p <- plot_ly()
     
@@ -4046,8 +4355,8 @@ server <- function(input, output) {
           x            = ~week_start,
           y            = ~pct,
           type         = "bar",
-          name         = label_map[path],
-          marker       = list(color = color_map[path]),
+          name         = label_map[[path]],
+          marker       = list(color = color_map[[path]]),
           text         = ~hover_text,
           hoverinfo    = "text",
           textposition = "none"
@@ -4101,8 +4410,8 @@ server <- function(input, output) {
       filter(
         lugar      == input$lugar_tab6,
         source     == "Deng",
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       ) %>%
       mutate(
         neg_all = total_tested - igm_pos,
@@ -4125,21 +4434,27 @@ server <- function(input, output) {
     pathogens <- c("igm_pos", "neg_all")
     
     plot_data <- filtered_data %>%
-      select(week_start, total_tested, all_of(pathogens)) %>%
+      select(week_start, total_tested, small_week, all_of(pathogens)) %>%
       pivot_longer(cols = all_of(pathogens), names_to = "pathogen", values_to = "count") %>%
       group_by(week_start) %>%
       mutate(
+        pathogen_label = unname(label_map[pathogen]),
         pct            = ifelse(total_tested > 0, count / total_tested * 100, 0),
         week_start_chr = as.character(week_start),
         hover_text = paste0(
-          "<b>", label_map[pathogen], "</b><br>",
+          "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Cantidad: " else "Count: ", count, "<br>",
           if (es) "% de Muestreados: " else "% of Tested: ", round(pct, 1), "%<br>",
           if (es) "Total Muestreados: " else "Total Tested: ", total_tested
         )
       ) %>%
-      ungroup()
+      ungroup() %>%
+      mutate(
+        hover_text = if_else(small_week,
+                             gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
+                             hover_text)
+      )
     
     p <- plot_ly()
     
@@ -4151,8 +4466,8 @@ server <- function(input, output) {
           x            = ~week_start,
           y            = ~pct,
           type         = "bar",
-          name         = label_map[path],
-          marker       = list(color = color_map[path]),
+          name         = label_map[[path]],
+          marker       = list(color = color_map[[path]]),
           text         = ~hover_text,
           hoverinfo    = "text",
           textposition = "none"
@@ -4350,10 +4665,13 @@ server <- function(input, output) {
     }
     
     filtered_data <- vigifinca_symptoms_resp %>%
+      mutate(week_start = as.Date(week_start)) %>%
+      left_join(finca_flags("Resp"), by = c("lugar", "week_start")) %>%
+      mutate(suppress_hover = coalesce(suppress_hover, TRUE)) %>%
       filter(
         lugar      == input$lugar_tab6,
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       )
     
     if (nrow(filtered_data) == 0) {
@@ -4363,7 +4681,7 @@ server <- function(input, output) {
     roll_cols <- paste0(selected_symptoms, "_roll")
     
     plot_data <- filtered_data %>%
-      select(week_start, denom, all_of(selected_symptoms), all_of(roll_cols)) %>%
+      select(week_start, denom, suppress_hover, all_of(selected_symptoms), all_of(roll_cols)) %>%
       pivot_longer(
         cols      = all_of(roll_cols),
         names_to  = "symptom_col",
@@ -4371,7 +4689,7 @@ server <- function(input, output) {
       ) %>%
       mutate(
         symptom       = sub("_roll$", "", symptom_col),
-        symptom_label = symptom_label_map_r[symptom],
+        symptom_label = unname(symptom_label_map_r[symptom]),
         raw_count     = mapply(function(sym, wk) {
           filtered_data[[sym]][filtered_data$week_start == wk][1]
         }, symptom, week_start),
@@ -4383,6 +4701,11 @@ server <- function(input, output) {
           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
           if (es) "Denominador: " else "Denominator: ", denom
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(symptom_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -4452,10 +4775,13 @@ server <- function(input, output) {
     }
     
     filtered_data <- vigifinca_symptoms_deng %>%
+      mutate(week_start = as.Date(week_start)) %>%
+      left_join(finca_flags("Deng"), by = c("lugar", "week_start")) %>%
+      mutate(suppress_hover = coalesce(suppress_hover, TRUE)) %>%
       filter(
         lugar      == input$lugar_tab6,
-        week_start >= input$date_range_input_tab6[1],
-        week_start <= input$date_range_input_tab6[2]
+        week_start >= as.Date(input$date_range_input_tab6[1]),
+        week_start <= as.Date(input$date_range_input_tab6[2])
       )
     
     if (nrow(filtered_data) == 0) {
@@ -4465,7 +4791,7 @@ server <- function(input, output) {
     roll_cols <- paste0(selected_symptoms, "_roll")
     
     plot_data <- filtered_data %>%
-      select(week_start, denom, all_of(selected_symptoms), all_of(roll_cols)) %>%
+      select(week_start, denom, suppress_hover, all_of(selected_symptoms), all_of(roll_cols)) %>%
       pivot_longer(
         cols      = all_of(roll_cols),
         names_to  = "symptom_col",
@@ -4473,7 +4799,7 @@ server <- function(input, output) {
       ) %>%
       mutate(
         symptom       = sub("_roll$", "", symptom_col),
-        symptom_label = symptom_label_map_d[symptom],
+        symptom_label = unname(symptom_label_map_d[symptom]),
         raw_count     = mapply(function(sym, wk) {
           filtered_data[[sym]][filtered_data$week_start == wk][1]
         }, symptom, week_start),
@@ -4485,6 +4811,11 @@ server <- function(input, output) {
           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
           if (es) "Denominador: " else "Denominator: ", denom
         )
+      ) %>%
+      mutate(
+        hover_text = if_else(suppress_hover,
+                             gihsn_suppressed_hover(symptom_label, week_start_chr, es),
+                             hover_text)
       )
     
     p <- plot_ly()
@@ -4608,6 +4939,19 @@ server <- function(input, output) {
     )
   }
   
+  finca_pos_col <- function(p, roll = FALSE) {
+    base <- switch(p,
+                   "flua"    = "inf_a_pos",
+                   "flub"    = "inf_b_pos",
+                   "flu_gen" = "flu_gen_pos",
+                   "scv2"    = "scv2_pos",
+                   "rsv"     = "vsr_pos",
+                   "ili"     = "ari",
+                   "deng"    = "igm_pos",
+                   "ali"     = "ali")
+    if (is.null(base)) NULL else if (roll) paste0(base, "_roll") else base
+  }
+  
   lugar_label_map_vf <- c(
     "Overall"   = "Ambos Sitios / Overall",
     "Banasa"    = "Banasa",
@@ -4628,8 +4972,8 @@ server <- function(input, output) {
       filter(
         lugar      == "Overall",
         source     == src,
-        week_start >= input$date_range_tab6b[1],
-        week_start <= input$date_range_tab6b[2]
+        week_start >= as.Date(input$date_range_tab6b[1]),
+        week_start <= as.Date(input$date_range_tab6b[2])
       ) %>%
       mutate(
         flu_gen_pos_roll = inf_a_pos_roll + inf_b_pos_roll,
@@ -4650,9 +4994,9 @@ server <- function(input, output) {
   
   # ---- Graph 1: Positivity bar chart (weekly counts) -------------------------
   output$positivity_plot_tab6b <- renderPlotly({
-    es    <- input$language_tab5b == "es"
-    p_key <- input$pathogen_tab5b
-    d     <- filtered_tab5b()
+    es    <- input$language_tab6b == "es"
+    p_key <- input$pathogen_tab6b
+    d     <- filtered_tab6b()
     color <- pathogen_color[[p_key]]
     label <- pathogen_label(p_key, es)
     
@@ -4660,21 +5004,11 @@ server <- function(input, output) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
+    d$pos_count         <- finca_get_num(d, finca_pos_col(p_key))
+    d$total_tested_path <- as.numeric(d$total_tested)
+    
     d <- d %>%
       mutate(
-        week_start_chr = as.character(week_start),
-        pos_count = case_when(
-          p_key == "flu_gen" ~ inf_a_pos + inf_b_pos,
-          p_key == "ili"     ~ tested,
-          p_key == "flua"    ~ inf_a_pos,
-          p_key == "flub"    ~ inf_b_pos,
-          p_key == "scv2"    ~ sars_cov2_pos,
-          p_key == "rsv"     ~ vsr_pos,
-          p_key == "deng"    ~ pcr_pos + igm_pos + ns1_pos,
-          p_key == "ali"     ~ total_tested_deng,
-          TRUE               ~ tested
-        ),
-        total_tested_path = if (p_key %in% c("deng", "ali")) total_tested_deng else tested,
         pct_pos = ifelse(total_tested_path > 0, round(100 * pos_count / total_tested_path, 1), NA),
         hover_tested = paste0(
           "<b>", if (es) "Semana:" else "Week:", "</b> ", week_start_chr, "<br>",
@@ -4688,6 +5022,17 @@ server <- function(input, output) {
           "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path, "<br>",
           "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
         )
+      ) %>%
+      mutate(
+        hover_tested      = if_else(small_week,
+                                    gihsn_suppressed_hover(if (es) "Total Muestreados" else "Total Tested",
+                                                           week_start_chr, es),
+                                    hover_tested),
+        hover_pos         = if_else(small_week,
+                                    gihsn_suppressed_hover(label, week_start_chr, es),
+                                    hover_pos),
+        total_tested_path = if_else(small_week, NA_real_, total_tested_path),
+        pos_count         = if_else(small_week, NA_real_, pos_count)
       )
     
     plot_ly(d, x = ~week_start) %>%
@@ -4739,12 +5084,17 @@ server <- function(input, output) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
-    if (!(col_roll %in% names(d))) {
+    if (is.null(col_roll) || !(col_roll %in% names(d))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos aún no disponibles") else paste(label, "- data not yet available")))
     }
     
-    has_raw <- col_raw %in% names(d)
+    has_raw <- !is.null(col_raw) && col_raw %in% names(d)
+    
+    d$pos_n         <- finca_get_num(d, finca_pos_col(p_key))
+    d$tested_n      <- as.numeric(d$total_tested)
+    d$pos_roll_n    <- finca_get_num(d, finca_pos_col(p_key, roll = TRUE))
+    d$tested_roll_n <- finca_get_num(d, "total_tested_roll")
     
     d <- d %>%
       mutate(
@@ -4753,8 +5103,16 @@ server <- function(input, output) {
           "<b>", label, " — ", if (es) "promedio móvil (3 sem)" else "rolling avg (3-wk)", "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_roll, 2), "<br>",
+          finca_count_lines(pos_roll_n, tested_roll_n, es, roll = TRUE),
           if (es) "Denominador: " else "Denominator: ", denom_roll
         )
+      ) %>%
+      mutate(
+        hover_roll = if_else(suppress_hover,
+                             gihsn_suppressed_hover(
+                               paste0(label, " — ", if (es) "promedio móvil (3 sem)" else "rolling avg (3-wk)"),
+                               week_start_chr, es),
+                             hover_roll)
       )
     
     if (has_raw) {
@@ -4765,8 +5123,16 @@ server <- function(input, output) {
             "<b>", label, " — ", if (es) "semanal" else "weekly", "</b><br>",
             if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
             if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_raw, 2), "<br>",
+            finca_count_lines(pos_n, tested_n, es),
             if (es) "Denominador: " else "Denominator: ", denom
           )
+        ) %>%
+        mutate(
+          hover_raw = if_else(small_week,
+                              gihsn_suppressed_hover(
+                                paste0(label, " — ", if (es) "semanal" else "weekly"),
+                                week_start_chr, es),
+                              hover_raw)
         )
     }
     
@@ -4841,14 +5207,16 @@ server <- function(input, output) {
     d <- vigifinca_results_roll %>%
       filter(
         source     == src,
-        week_start >= input$date_range_tab6b[1],
-        week_start <= input$date_range_tab6b[2]
+        week_start >= as.Date(input$date_range_tab6b[1]),
+        week_start <= as.Date(input$date_range_tab6b[2])
       ) %>%
       mutate(
         flu_gen_pos_roll = inf_a_pos_roll + inf_b_pos_roll,
         flu_gen_inc_roll = flu_gen_pos_roll / denom_roll,
         ari_inc_roll     = tested_inc_roll,
+        ari_roll         = total_tested_roll,
         ali_inc_roll     = tested_inc_roll,
+        ali_roll         = total_tested_roll,
         week_start_chr   = as.character(week_start)
       )
     
@@ -4856,12 +5224,14 @@ server <- function(input, output) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
     
-    if (!(col_roll %in% names(d))) {
+    if (is.null(col_roll) || !(col_roll %in% names(d))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos aún no disponibles") else paste(label, "- data not yet available")))
     }
     
     d <- d %>% mutate(inc_roll = .data[[col_roll]] * 1000)
+    d$pos_roll_n    <- finca_get_num(d, finca_pos_col(p_key, roll = TRUE))
+    d$tested_roll_n <- finca_get_num(d, "total_tested_roll")
     
     lugar_levels <- c("Overall", "Banasa", "Pantaleon")
     
@@ -4872,6 +5242,19 @@ server <- function(input, output) {
       if (nrow(d_lg) == 0) next
       color    <- lugar_colors_vf[[lg]]
       lg_label <- lugar_label_map_vf[[lg]]
+      
+      d_lg <- d_lg %>%
+        mutate(hover_text = paste0(
+          "<b>", label, " | ", lg_label, "</b><br>",
+          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_roll, 2), "<br>",
+          finca_count_lines(pos_roll_n, tested_roll_n, es, roll = TRUE),
+          if (es) "Denominador: " else "Denominator: ", denom_roll
+        )) %>%
+        mutate(hover_text = if_else(suppress_hover,
+                                    gihsn_suppressed_hover(paste0(label, " | ", lg_label),
+                                                           week_start_chr, es),
+                                    hover_text))
       
       p <- p %>%
         add_trace(
@@ -4884,12 +5267,7 @@ server <- function(input, output) {
           legendgroup = lg,
           line        = list(color = color, width = 2, dash = if (lg == "Overall") "dash" else "solid"),
           marker      = list(color = color, size = 4),
-          text        = ~paste0(
-            "<b>", label, " | ", lg_label, "</b><br>",
-            if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-            if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_roll, 2), "<br>",
-            if (es) "Denominador: " else "Denominator: ", denom_roll
-          ),
+          text        = ~hover_text,
           hoverinfo   = "text"
         )
     }
@@ -4928,7 +5306,21 @@ server <- function(input, output) {
       )
   })
   
- 
+  
+  
+  
+  cdc_fichas_filtradas <- reactive({
+    
+    demo_lab_info %>%
+      filter(
+        between(
+          f_visita_f,
+          input$cdc_dates[1],
+          input$cdc_dates[2]
+        )
+      )
+    
+  })
   
   
   cdc_fichas_filtradas <- reactive({
