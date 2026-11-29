@@ -494,9 +494,6 @@ resp_incidence_muni <- resp_incidence_muni %>%
 ### only have accurate denominators for muni incidence in 2026
 resp_incidence_muni <- resp_incidence_muni %>% filter(as.Date(week_start) > "2026-01-17")
 
-
-write.csv(resp_incidence_muni, "docs/vigicasa_resp_incidence_muni.csv")
-
 ##### tested dengue 
 
 vigicasa_deng <- vigicasa %>%
@@ -775,10 +772,6 @@ deng_results_muni <- vigicasa2 %>%
     .groups = "drop"
   )
 
-resp_incidence_muni$municipio_recent <- ifelse(resp_incidence_muni$municipio_recent == 1, "Coatepeque", 
-                                               ifelse(resp_incidence_muni$municipio_recent == 2, "La Blanca",
-                                                      ifelse(resp_incidence_muni$municipio_recent == 3, "Caballo Blanco - (Valle Lirio)", "Otro")))
-
 
 ##### Monthly dengue by age group (by date tested) #####
 
@@ -945,6 +938,16 @@ monthly_age <- full_join(
 )
 
 ##### Combine weekly resp + monthly dengue into the same outputs #####
+muni_lbl <- function(x) {
+  dplyr::case_when(
+    x == 1   ~ "Coatepeque",
+    x == 2   ~ "La Blanca",
+    x == 3   ~ "Caballo Blanco - (Valle Lirio)",
+    is.na(x) ~ NA_character_,
+    TRUE     ~ "Otro"
+  )
+}
+
 resp_incidence_age <- bind_rows(
   resp_incidence_age %>% mutate(period = "week",  month = as.Date(NA)),
   monthly_age        %>% mutate(period = "month", week_start = as.Date(NA))
@@ -958,14 +961,16 @@ resp_incidence_sex <- bind_rows(
   relocate(period, month, .after = week_start)
 
 resp_incidence_muni <- bind_rows(
-  resp_incidence_muni %>% mutate(period = "week",  month = as.Date(NA)),
-  deng_monthly_muni   %>% mutate(period = "month", week_start = as.Date(NA))
+  resp_incidence_muni %>% mutate(period = "week",  month = as.Date(NA),
+                                 municipio_recent = muni_lbl(municipio_recent)),
+  deng_monthly_muni   %>% mutate(period = "month", week_start = as.Date(NA),
+                                 municipio_recent = muni_lbl(municipio_recent))
 ) %>%
   relocate(period, month, .after = week_start)
 
-write.csv(resp_incidence_age,  "docs/vigicasa_resp_incidence_age.csv", na = "")
-write.csv(resp_incidence_sex,  "docs/vigicasa_resp_incidence_sex.csv", na = "")
-write.csv(resp_incidence_muni, "docs/resp_incidence_muni.csv",         na = "")
+write.csv(resp_incidence_age,  "docs/vigicasa_resp_incidence_age.csv",  na = "", row.names = FALSE)
+write.csv(resp_incidence_sex,  "docs/vigicasa_resp_incidence_sex.csv",  na = "", row.names = FALSE)
+write.csv(resp_incidence_muni, "docs/vigicasa_resp_incidence_muni.csv", na = "", row.names = FALSE)
 
 
 

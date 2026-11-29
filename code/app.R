@@ -3391,11 +3391,25 @@ server <- function(input, output) {
   month_rows <- function(df) if ("period" %in% names(df)) dplyr::filter(df, period == "month") else df[0, ]
   
   monthly_rows <- function(df, group_var) {
-    month_rows(df) %>%
+    out <- month_rows(df)
+    
+    # Accept month_start as an alias (as in the VIGIFINCA files)
+    if (!"month" %in% names(out) && "month_start" %in% names(out)) {
+      out <- dplyr::rename(out, month = month_start)
+    }
+    
+    # No month column at all: return an empty frame so the plots show "not yet available"
+    if (!"month" %in% names(out)) {
+      warning("monthly_rows(): no 'month' column found; returning empty data.")
+      out <- out[0, , drop = FALSE]
+      out$month <- as.Date(character())
+      return(out)
+    }
+    
+    out %>%
       filter(!is.na(.data[[group_var]])) %>%
-      mutate(month = as.Date(month))
+      mutate(month = as.Date(.data$month))
   }
-  
   vigicasa_deng_monthly <- vigicasa_inc_month
   
   age_monthly       <- monthly_rows(resp_incidence_age,       "age_grp")
