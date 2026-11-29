@@ -142,8 +142,8 @@ resp_incidence_w <- resp_incidence_w %>%
   arrange(week_start) %>%                      
   mutate(
     ###creates all the roll sum variables needed to calculate rolling averages
-  across(all_of(inc_vars), roll3, .names = "{.col}_roll"),
-  ###create incidence variables after roll
+    across(all_of(inc_vars), roll3, .names = "{.col}_roll"),
+    ###create incidence variables after roll
     ari_inc_roll     = 1000 * tested_roll        / surveilled_roll,
     flua_inc_roll    = 1000 * inf_a_pos_roll     / surveilled_roll,
     flub_inc_roll    = 1000 * inf_b_pos_roll     / surveilled_roll,
@@ -152,7 +152,7 @@ resp_incidence_w <- resp_incidence_w %>%
     flu_gen_inc_roll = 1000 * (inf_a_pos_roll + inf_b_pos_roll) / surveilled_roll,
     h1n1_inc_roll    = 1000 * inf_a_h1n1_roll    / surveilled_roll,
     h3n2_inc_roll    = 1000 * inf_a_h3n2_roll    / surveilled_roll) %>%
-    select(week_start, all_of(inc_vars),
+  select(week_start, all_of(inc_vars),
          ari_inc, ari_inc_roll,
          flu_gen_inc, flu_gen_inc_roll,
          flua_inc, flua_inc_roll,
@@ -166,13 +166,13 @@ resp_incidence_w <- resp_incidence_w %>%
 ##########correct for coinfections for the stacked bar graph
 resp_results_coinfection_corr <- resp_results %>% mutate(
   coinfection =  ifelse( inf_a_pos == 1 & 
-                        (inf_b_pos == 1 | vsr_pos == 1 |sars_cov2_pos ==1),1,
+                           (inf_b_pos == 1 | vsr_pos == 1 |sars_cov2_pos ==1),1,
                          ifelse( inf_b_pos == 1 & 
-                         (inf_a_pos == 1 | vsr_pos == 1 |sars_cov2_pos ==1),1,
-                         ifelse( vsr_pos == 1 & 
-                          (inf_a_pos == 1 | inf_b_pos == 1 |sars_cov2_pos ==1),1,
-                          ifelse( sars_cov2_pos == 1 & 
-                        (inf_a_pos == 1 | inf_b_pos == 1 |vsr_pos ==1),1, 0)))))
+                                   (inf_a_pos == 1 | vsr_pos == 1 |sars_cov2_pos ==1),1,
+                                 ifelse( vsr_pos == 1 & 
+                                           (inf_a_pos == 1 | inf_b_pos == 1 |sars_cov2_pos ==1),1,
+                                         ifelse( sars_cov2_pos == 1 & 
+                                                   (inf_a_pos == 1 | inf_b_pos == 1 |vsr_pos ==1),1, 0)))))
 
 resp_results_coinfection_corr$inf_a_pos <- ifelse(resp_results_coinfection_corr$coinfection == 1, 0,resp_results_coinfection_corr$inf_a_pos)                                   
 resp_results_coinfection_corr$inf_b_pos <- ifelse(resp_results_coinfection_corr$coinfection == 1, 0,resp_results_coinfection_corr$inf_b_pos)                                   
@@ -503,9 +503,11 @@ write.csv(resp_incidence_muni, "docs/vigicasa_resp_incidence_muni.csv")
 vigicasa_deng <- vigicasa %>%
   filter(!is.na(fech_tom))
 
-vigicasa_deng$deng_pos <- ifelse(vigicasa_deng$p_ns1 == 1 |  
-                                   vigicasa_deng$p_pcr == 1 |
-                                   vigicasa_deng$p_igm == 1 , 1, 0)
+vigicasa_deng$deng_pos <- as.integer(coalesce(vigicasa_deng$p_ns1 == 1, FALSE) |
+                                       coalesce(vigicasa_deng$p_pcr == 1, FALSE) |
+                                       coalesce(vigicasa_deng$p_igm == 1, FALSE))
+
+suppress_threshold <- 5
 
 ##### sample test week
 vigicasa_deng$week_start_test <- floor_date(vigicasa_deng$fech_tom, unit = "week", week_start = 7) 
@@ -546,7 +548,7 @@ deng_results <- vigicasa_deng  %>%
     .groups = "drop"
   ) 
 
-deng_results_weekly <- deng_results %>% group_by(year, week_start) %>%
+deng_results_weekly <- deng_results %>% group_by(week_start) %>%
   summarise(
     total_tested_deng = sum(total_tested),
     ns1_pos    = sum(ns1_pos),
@@ -567,24 +569,28 @@ deng_results_weekly <- deng_results %>% group_by(year, week_start) %>%
     concl_dengue_con = sum(concl_dengue_con),
     concl_dengue_grave = sum(concl_dengue_grave),
     .groups = "drop"
-  )
+  ) %>%
+  complete(week_start = seq(min(week_start), max(week_start), by = "week")) %>%
+  mutate(across(where(is.numeric), ~ replace_na(.x, 0)))
 
 
 deng_tests_weekly$week_start <- deng_tests_weekly$week_start_test
 deng_tests_weekly$tested_deng <- deng_tests_weekly$tested
-deng_incidence_w <- left_join(deng_results_weekly, counts_weekly)
-deng_incidence_w <- left_join(deng_incidence_w, deng_tests_weekly)
+deng_incidence_w <- left_join(deng_results_weekly, counts_weekly, by = "week_start")
+deng_incidence_w <- left_join(deng_incidence_w, deng_tests_weekly, by = "week_start") %>%
+  mutate(tested_deng = replace_na(tested_deng, 0)) %>%
+  arrange(week_start)
 
 deng_incidence_w$ali_inc      <- 1000 * deng_incidence_w$tested_deng  / deng_incidence_w$surveilled
 deng_incidence_w$deng_inc     <- 1000 * deng_incidence_w$deng_pos    / deng_incidence_w$surveilled
 
 
-#### Roll SUMS 
+#### Roll SUMS
 
-deng_incidence_w <- deng_incidence_w %>% 
+deng_incidence_w <- deng_incidence_w %>%
   mutate(surveilled_roll = roll3(surveilled),
          tested_deng_roll = roll3(tested_deng),
-         deng_roll = roll3(igm_pos))
+         deng_roll = roll3(deng_pos))
 
 deng_incidence_w$ali_inc_roll         <- 1000 * deng_incidence_w$tested_deng_roll  / deng_incidence_w$surveilled_roll
 deng_incidence_w$deng_inc_roll        <- 1000 * deng_incidence_w$deng_roll   / deng_incidence_w$surveilled_roll
@@ -593,18 +599,64 @@ deng_incidence_w <- deng_incidence_w %>% rename(ali = tested_deng,
                                                 surveilled_deng = surveilled
 ) %>% dplyr::select(!c(tested))
 
-resp_incidence_w <-  left_join(resp_incidence_w, deng_incidence_w)
-resp_incidence_w <- resp_incidence_w %>% 
+resp_incidence_w <-  left_join(resp_incidence_w, deng_incidence_w, by = "week_start")
+resp_incidence_w <- resp_incidence_w %>%
   dplyr::select(week_start, surveilled, tested, inf_a_pos,
-                inf_b_pos, sars_cov2_pos, vsr_pos, inf_a_h1n1, inf_a_h3n2,  
+                inf_b_pos, sars_cov2_pos, vsr_pos, inf_a_h1n1, inf_a_h3n2,
                 ari_inc, ari_inc_roll,
                 flu_gen_inc, flu_gen_inc_roll, flua_inc, flua_inc_roll,
-                flub_inc, flub_inc_roll, scv2_inc, scv2_inc_roll, 
+                flub_inc, flub_inc_roll, scv2_inc, scv2_inc_roll,
                 rsv_inc, rsv_inc_roll,
                 h1n1_inc, h1n1_inc_roll, h3n2_inc, h3n2_inc_roll,
-                total_tested_deng, pcr_pos, igm_pos, ns1_pos, ali,
-                ali_inc, ali_inc_roll, deng_roll,deng_inc, deng_inc_roll)
+                total_tested_deng, deng_pos, pcr_pos, igm_pos, ns1_pos, ali,
+                ali_inc, ali_inc_roll, deng_roll,deng_inc, deng_inc_roll) %>%
+  arrange(week_start) %>%
+  mutate(
+    small_week_deng     = is.na(total_tested_deng) | total_tested_deng < suppress_threshold,
+    suppress_hover_deng = small_week_deng |
+      lag(small_week_deng,  default = FALSE) |
+      lead(small_week_deng, default = FALSE)
+  )
 write.csv(resp_incidence_w, "docs/vigicasa_resp_weekly.csv")
+
+
+surv_month <- counts_weekly %>%
+  mutate(week_start = as.Date(week_start)) %>%
+  uncount(7, .id = "day") %>%
+  mutate(
+    date  = week_start + day - 1,
+    month = floor_date(date, "month")
+  ) %>%
+  group_by(month) %>%
+  summarise(
+    person_days    = sum(surveilled, na.rm = TRUE),
+    surveilled_avg = person_days / n_distinct(date),
+    .groups = "drop"
+  ) %>%
+  mutate(person_months = person_days / as.numeric(days_in_month(month)))
+
+deng_monthly <- deng_results %>%
+  mutate(month = floor_date(fech_tom, "month")) %>%
+  group_by(month) %>%
+  summarise(
+    total_tested_deng = sum(total_tested, na.rm = TRUE),
+    deng_pos          = sum(deng_pos,     na.rm = TRUE),
+    igm_pos           = sum(igm_pos,      na.rm = TRUE),
+    pcr_pos           = sum(pcr_pos,      na.rm = TRUE),
+    ns1_pos           = sum(ns1_pos,      na.rm = TRUE),
+    .groups = "drop"
+  )
+
+deng_monthly <- surv_month %>%
+  left_join(deng_monthly, by = "month") %>%
+  mutate(across(c(total_tested_deng, deng_pos, igm_pos, pcr_pos, ns1_pos), ~ replace_na(.x, 0))) %>%
+  mutate(
+    ali_inc_month  = 1000 * total_tested_deng / person_months,
+    deng_inc_month = 1000 * deng_pos          / person_months,
+    small_month    = total_tested_deng < suppress_threshold
+  )
+
+write.csv(deng_monthly, "docs/vigicasa_deng_monthly.csv", row.names = FALSE, na = "")
 
 
 ##### Dengue results by age group #####
@@ -735,10 +787,11 @@ surv_age_month <- surv_age_week %>%
   ) %>%
   group_by(month, age_grp) %>%
   summarise(
-    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
-    surveilled_avg = person_weeks / (n_distinct(date) / 7),
+    person_days    = sum(surveilled, na.rm = TRUE),
+    surveilled_avg = person_days / n_distinct(date),
     .groups = "drop"
-  )
+  ) %>%
+  mutate(person_months = person_days / as.numeric(days_in_month(month)))
 
 deng_monthly_age <- deng_results_age %>%
   filter(fech_tom >= as.Date("2026-01-11"), !is.na(age_grp)) %>%
@@ -756,8 +809,8 @@ deng_monthly_age <- deng_results_age %>%
            fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
   left_join(surv_age_month, by = c("month", "age_grp")) %>%
   mutate(
-    ali_inc_month  = 1000 * total_tested_deng / person_weeks,
-    deng_inc_month = 1000 * deng_pos          / person_weeks
+    ali_inc_month  = 1000 * total_tested_deng / person_months,
+    deng_inc_month = 1000 * deng_pos          / person_months
   )
 
 
@@ -772,10 +825,11 @@ surv_sex_month <- surv_sex_week %>%
   ) %>%
   group_by(month, sex) %>%
   summarise(
-    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
-    surveilled_avg = person_weeks / (n_distinct(date) / 7),
+    person_days    = sum(surveilled, na.rm = TRUE),
+    surveilled_avg = person_days / n_distinct(date),
     .groups = "drop"
-  )
+  ) %>%
+  mutate(person_months = person_days / as.numeric(days_in_month(month)))
 
 deng_monthly_sex <- deng_results_sex %>%
   filter(fech_tom >= as.Date("2026-01-11"), !is.na(sex)) %>%
@@ -793,8 +847,8 @@ deng_monthly_sex <- deng_results_sex %>%
            fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
   left_join(surv_sex_month, by = c("month", "sex")) %>%
   mutate(
-    ali_inc_month  = 1000 * total_tested_deng / person_weeks,
-    deng_inc_month = 1000 * deng_pos          / person_weeks,
+    ali_inc_month  = 1000 * total_tested_deng / person_months,
+    deng_inc_month = 1000 * deng_pos          / person_months,
     sex            = ifelse(sex == 1, "Male", "Female")
   )
 
@@ -810,10 +864,11 @@ surv_muni_month <- surv_muni_week %>%
   ) %>%
   group_by(month, municipio_recent) %>%
   summarise(
-    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
-    surveilled_avg = person_weeks / (n_distinct(date) / 7),
+    person_days    = sum(surveilled, na.rm = TRUE),
+    surveilled_avg = person_days / n_distinct(date),
     .groups = "drop"
-  )
+  ) %>%
+  mutate(person_months = person_days / as.numeric(days_in_month(month)))
 
 deng_monthly_muni <- deng_results_muni %>%
   filter(fech_tom >= as.Date("2026-01-11"), !is.na(municipio_recent)) %>%
@@ -831,8 +886,8 @@ deng_monthly_muni <- deng_results_muni %>%
            fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
   left_join(surv_muni_month, by = c("month", "municipio_recent")) %>%
   mutate(
-    ali_inc_month    = 1000 * total_tested_deng / person_weeks,
-    deng_inc_month   = 1000 * deng_pos          / person_weeks,
+    ali_inc_month    = 1000 * total_tested_deng / person_months,
+    deng_inc_month   = 1000 * deng_pos          / person_months,
     municipio_recent = case_when(
       municipio_recent == 1 ~ "Coatepeque",
       municipio_recent == 2 ~ "La Blanca",
@@ -841,6 +896,17 @@ deng_monthly_muni <- deng_results_muni %>%
     )
   )
 
+
+flag_small_month <- function(df) {
+  df %>%
+    group_by(month) %>%
+    mutate(small_month = any(total_tested_deng < suppress_threshold)) %>%
+    ungroup()
+}
+
+deng_monthly_age  <- flag_small_month(deng_monthly_age)
+deng_monthly_sex  <- flag_small_month(deng_monthly_sex)
+deng_monthly_muni <- flag_small_month(deng_monthly_muni)
 
 ##### Combine weekly resp + monthly dengue into the same outputs #####
 resp_incidence_age <- bind_rows(

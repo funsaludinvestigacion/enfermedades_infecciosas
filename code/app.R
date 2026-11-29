@@ -11,7 +11,7 @@ pacman::p_load(dplyr, tidyr, ggplot2, lubridate, DT, plotly,
 # Load dataframes -----------------------------------------------------------------------
 namru_biofire_summary <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/namru_biofire_summary_updated.csv")
 gihsn_inc <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/gihsn_incidence_week.csv")
-vigicasa_inc <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/vigicasa_resp_weekly.csv")
+vigicasa_inc <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/vigicasa_resp_weekly.csv") 
 vigicasa_inc_co <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/vigicasa_resp_weekly_coinf.csv")
 resp_incidence_municipio <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/vigicasa_resp_incidence_muni.csv")
 resp_incidence_age <- read.csv("https://raw.githubusercontent.com/funsaludinvestigacion/enfermedades_infecciosas/main/docs/vigicasa_resp_incidence_age.csv")
@@ -2427,15 +2427,15 @@ server <- function(input, output) {
   })
   
   output$inc_plot_header <- renderUI({
-    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Patógenos (Promedio móvil de 3 semanas)" else "Pathogen Incidence (3-week Rolling Average)")
+    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Patógenos (Promedio móvil de 3 semanas)" else "VigiCasa - Pathogen Incidence (3-week Rolling Average)")
   })
   
   output$stacked_plot_header <- renderUI({
-    h3(if (input$language_VCasa == "es") "VigiCasa - Desglose Semanal de Muestreo" else "Weekly Testing Breakdown")
+    h3(if (input$language_VCasa == "es") "VigiCasa - Desglose Semanal de Muestreo" else "VigiCasa - Weekly Testing Breakdown")
   })
   
   output$symptom_inc_plot_header <- renderUI({
-    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Síntomas  (Promedio móvil de 3 semanas)" else "Symptom Incidence (3-week Rolling Average)")
+    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Síntomas (Promedio móvil de 3 semanas)" else "VigiCasa - Symptom Incidence (3-week Rolling Average)")
   })
   
   casa_threshold <- 5
@@ -2475,7 +2475,11 @@ server <- function(input, output) {
     df
   }
   
-  vigicasa_inc    <- add_casa_suppression(vigicasa_inc)
+  vigicasa_inc_month <- vigicasa_inc %>%
+    filter(period == "month") %>%
+    mutate(month = as.Date(month))
+  
+  vigicasa_inc    <- add_casa_suppression(vigicasa_inc %>% filter(period == "week"))
   vigicasa_inc_co <- add_casa_suppression(vigicasa_inc_co)
   
   filtered_data_vigicasa_inc <- reactive({
@@ -2579,18 +2583,18 @@ server <- function(input, output) {
   # ---- VigiCASA Graph 1 - Incidence for all pathogens  ------------------------------------------------------------------
   
   footnote_casa <- function(es) {
-    txt <- if (isTRUE(es)) {
-      "Notas:
-      1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos
-      más reciente (promedio móvil de 2 semanas).
-      2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al
-      período previo al uso del formulario de vigilancia."
+    if (isTRUE(es)) {
+      paste0("Notas:<br>",
+             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
+             "más reciente (promedio móvil de 2 semanas).<br>",
+             "2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al<br>",
+             "período previo al uso del formulario de vigilancia.")
     } else {
-      "Notes:
-      1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data
-      (2-week rolling average).
-      2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period
-      before the surveillance form was in use."
+      paste0("Notes:<br>",
+             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
+             "(2-week rolling average).<br>",
+             "2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period<br>",
+             "before the surveillance form was in use.")
     }
   }
   
@@ -2637,7 +2641,7 @@ server <- function(input, output) {
     
     plot_data <- filtered_data %>%
       dplyr::select(week_start, surveilled, inf_a_pos, inf_b_pos, sars_cov2_pos, vsr_pos, tested,
-                    pcr_pos, igm_pos, ns1_pos, total_tested_deng,
+                    deng_pos, total_tested_deng,
                     suppress_hover, suppress_hover_deng,
                     all_of(pathogens_to_plot)) %>%
       pivot_longer(
@@ -2654,7 +2658,7 @@ server <- function(input, output) {
           pathogen == "scv2_inc_roll"    ~ sars_cov2_pos,
           pathogen == "rsv_inc_roll"     ~ vsr_pos,
           pathogen == "ari_inc_roll"     ~ tested,
-          pathogen == "deng_inc_roll"    ~ pcr_pos + igm_pos + ns1_pos,
+          pathogen == "deng_inc_roll"    ~ deng_pos,
           pathogen == "ali_inc_roll"     ~ total_tested_deng,
           TRUE                           ~ NA
         ),
@@ -2669,7 +2673,7 @@ server <- function(input, output) {
         hover_text = paste0(
           "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
+          if (es) "Incidencia (por 1,000 por semana): " else "Incidence (per 1,000 per week): ", round(inc_value, 2), "<br>",
           if (es) "Pruebas Positivas: " else "Positive Tests: ", pos_count, "<br>",
           denom_label, denom_value, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
@@ -2715,11 +2719,11 @@ server <- function(input, output) {
           tickfont   = list(size = 10)
         ),
         yaxis = list(
-          title     = if (es) "Pruebas Positivas por 1,000 Personas" else "Positive Tests per 1,000 People",
+          title     = if (es) "Pruebas Positivas por 1,000 Personas por Semana" else "Positive Tests per 1,000 People per Week",
           rangemode = "tozero"
         ),
         yaxis2 = list(
-          title      = if (es) "ARI (muestreados) por 1,000 Personas" else "ARI (tested) per 1,000 People",
+          title      = if (es) "ARI (muestreados) por 1,000 Personas por Semana" else "ARI (tested) per 1,000 People per Week",
           overlaying = "y",
           side       = "right",
           showgrid   = FALSE,
@@ -2754,14 +2758,14 @@ server <- function(input, output) {
   # ---- VigiCASA Graph 2 - Pathogen positivty stacked plot  ------------------------------------------------------------------
   
   casa_footnote_co <- function(es) {
-    txt <- if (isTRUE(es)) {
-      "Notas:
-      Se define como coinfección a todo paciente con resultado positivo para al menos 2 de los patógenos
-      para los que fue analizado."
+    if (isTRUE(es)) {
+      paste0("Notas:<br>",
+             "Se define como coinfección a todo paciente con resultado positivo para al menos 2 de los patógenos<br>",
+             "para los que fue analizado.")
     } else {
-      "Notes:
-      Coinfection is defined as any patient who tested positive for at least 2 of the pathogens
-      for which they were tested."
+      paste0("Notes:<br>",
+             "Coinfection is defined as any patient who tested positive for at least 2 of the pathogens<br>",
+             "for which they were tested.")
     }
   }
   
@@ -2885,19 +2889,20 @@ server <- function(input, output) {
   
   # ---- VigiCASA Graph 3 - Symptom Incidence plot  ------------------------------------------------------------------
   casa_footnote_symptoms <- function(es) {
-    txt <- if (isTRUE(es)) {
-      "Notas:
-      1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos
-      más reciente (promedio móvil de 2 semanas).
-      2. No hay datos disponibles antes del 11-01-2026 (18-01-2026 para los promedios móviles) porque estos datos se
-      recopilan mediante el formulario de vigilancia, que comenzó a usarse en esa fecha."
+    if (isTRUE(es)) {
+      paste0("Notas:<br>",
+             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
+             "más reciente (promedio móvil de 2 semanas).<br>",
+             "2. No hay datos disponibles antes del 11-01-2026 (18-01-2026 para los promedios móviles) porque estos datos se<br>",
+             "recopilan mediante el formulario de vigilancia, que comenzó a usarse en esa fecha.")
     } else {
-      "Notes:
-      1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data
-      (2-week rolling average).
-      2. No data are available prior to 01-11-2026 (01-18-2026 for rolling averages) because these data are
-      collected using the surveillance form, which began on that date."
-    } }
+      paste0("Notes:<br>",
+             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
+             "(2-week rolling average).<br>",
+             "2. No data are available prior to 01-11-2026 (01-18-2026 for rolling averages) because these data are<br>",
+             "collected using the surveillance form, which began on that date.")
+    }
+  }
   
   symptom_vars <- c(
     "fiebre", "tos", "dolor_oido", "congestion_nasal", "escurrimiento_nasal",
@@ -3036,7 +3041,7 @@ server <- function(input, output) {
         hover_text = paste0(
           "<b>", symptom_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
+          if (es) "Incidencia (por 1,000 por semana): " else "Incidence (per 1,000 per week): ", round(inc_value, 2), "<br>",
           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
         )
@@ -3078,7 +3083,7 @@ server <- function(input, output) {
           tickfont   = list(size = 10)
         ),
         yaxis         = list(
-          title = if (es) "Casos por 1,000 Personas" else "Cases per 1,000 People"
+          title = if (es) "Casos por 1,000 Personas por Semana" else "Cases per 1,000 People per Week"
         ),
         annotations   = list(
           list(
@@ -3119,7 +3124,6 @@ server <- function(input, output) {
     )
   })
   
-  
   # --------------------------------------------------------------------------
   #                        TAB 5b - VIGICASA PATHOGEN DEEP DIVE
   # --------------------------------------------------------------------------
@@ -3133,16 +3137,19 @@ server <- function(input, output) {
     es    <- input$language_tab5b == "es"
     label <- pathogen_label(input$pathogen_tab5b, es)
     tags$h3(
-      if (es) paste("VigiCasa - Tasa de Positividad —", label) else paste("VigiCasa - Test Positivity  —", label),
+      if (es) paste("VigiCasa - Tasa de Positividad —", label) else paste("VigiCasa - Test Positivity —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
   
   output$tab5b_incidence_title <- renderUI({
-    es    <- input$language_tab5b == "es"
-    label <- pathogen_label(input$pathogen_tab5b, es)
+    es      <- input$language_tab5b == "es"
+    p_key   <- input$pathogen_tab5b
+    label   <- pathogen_label(p_key, es)
+    monthly <- p_key %in% c("deng", "ali")
     tags$h3(
-      if (es) paste("VigiCasa - Incidencia  —", label) else paste("Incidence —", label),
+      if (es) paste(if (monthly) "VigiCasa - Incidencia (Mensual) —" else "VigiCasa - Incidencia —", label)
+      else paste(if (monthly) "VigiCasa - Incidence (Monthly) —" else "VigiCasa - Incidence —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
@@ -3158,21 +3165,29 @@ server <- function(input, output) {
   })
   
   output$tab5b_municipio_incidence_title <- renderUI({
-    es    <- input$language_tab5b == "es"
-    label <- pathogen_label(input$pathogen_tab5b, es)
+    es      <- input$language_tab5b == "es"
+    p_key   <- input$pathogen_tab5b
+    label   <- pathogen_label(p_key, es)
+    monthly <- p_key %in% c("deng", "ali")
     tags$h3(
-      if (es) paste("VigiCasa - Incidencia por Municipio (Promedio móvil de 3 semanas) —", label)
-      else paste("VigiCasa - Incidence by Municipality (3-week Rolling Average) —",   label),
+      if (es) paste(if (monthly) "VigiCasa - Incidencia por Municipio (Mensual) —"
+                    else "VigiCasa - Incidencia por Municipio (Promedio móvil de 3 semanas) —", label)
+      else paste(if (monthly) "VigiCasa - Incidence by Municipality (Monthly) —"
+                 else "VigiCasa - Incidence by Municipality (3-week Rolling Average) —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
   
   output$tab5b_sex_incidence_title <- renderUI({
-    es    <- input$language_tab5b == "es"
-    label <- pathogen_label(input$pathogen_tab5b, es)
+    es      <- input$language_tab5b == "es"
+    p_key   <- input$pathogen_tab5b
+    label   <- pathogen_label(p_key, es)
+    monthly <- p_key %in% c("deng", "ali")
     tags$h3(
-      if (es) paste("VigiCasa - Incidencia por Sexo (Promedio móvil de 3 semanas) —", label)
-      else paste("VigiCasa - Incidence by Sex (3-week Rolling Average) —",       label),
+      if (es) paste(if (monthly) "VigiCasa - Incidencia por Sexo (Mensual) —"
+                    else "VigiCasa - Incidencia por Sexo (Promedio móvil de 3 semanas) —", label)
+      else paste(if (monthly) "VigiCasa - Incidence by Sex (Monthly) —"
+                 else "VigiCasa - Incidence by Sex (3-week Rolling Average) —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
@@ -3185,8 +3200,8 @@ server <- function(input, output) {
            "scv2"    = "sars_cov2_pos",
            "rsv"     = "vsr_pos",
            "ili"     = "tested",
-           "deng"    = NULL,   
-           "ali"     = NULL    
+           "deng"    = NULL,
+           "ali"     = NULL
     )
   }
   
@@ -3224,9 +3239,22 @@ server <- function(input, output) {
            "flu_gen" = "flu_gen_inc",
            "scv2"    = "scv2_inc",
            "rsv"     = "rsv_inc",
-           "ili"     = "ili_inc",
+           "ili"     = "ari_inc",
            "deng"    = "deng_inc",
            "ali"     = "ali_inc"
+    )
+  }
+  
+  pathogen_inc_month_col <- function(p) {
+    switch(p,
+           "flua"    = "flua_inc_month",
+           "flub"    = "flub_inc_month",
+           "flu_gen" = "flu_gen_inc_month",
+           "scv2"    = "scv2_inc_month",
+           "rsv"     = "rsv_inc_month",
+           "ili"     = "ari_inc_month",
+           "deng"    = "deng_inc_month",
+           "ali"     = "ali_inc_month"
     )
   }
   
@@ -3254,7 +3282,7 @@ server <- function(input, output) {
            "scv2" = "sars_cov2_pos",
            "rsv"  = "vsr_pos",
            "deng" = "deng_pos",
-           NULL   
+           NULL
     )
   }
   
@@ -3267,7 +3295,7 @@ server <- function(input, output) {
            "scv2"    = get_col("sars_cov2_pos"),
            "rsv"     = get_col("vsr_pos"),
            "ili"     = get_col("tested"),
-           "deng"    = get_col("pcr_pos") + get_col("igm_pos") + get_col("ns1_pos"),
+           "deng"    = get_col("deng_pos"),
            "ali"     = get_col("total_tested_deng"),
            rep(NA_real_, nrow(d)))
   }
@@ -3297,6 +3325,11 @@ server <- function(input, output) {
   
   month_xaxis <- function(es) {
     list(title = if (es) "Mes" else "Month", type = "date", tickformat = "%b %Y",
+         dtick = "M1", tickangle = -45, tickfont = list(size = 10))
+  }
+  
+  week_xaxis <- function(es) {
+    list(title = if (es) "Semana" else "Week", type = "date", tickformat = "%b %Y",
          dtick = "M1", tickangle = -45, tickfont = list(size = 10))
   }
   
@@ -3349,79 +3382,34 @@ server <- function(input, output) {
   }
   
   age_group_map <- c(
-    "0-4"   = "0-4",
-    "5-24"  = "5-24",
-    "25-49" = "25-49",
-    "50-64" = "50-64",
-    "65+"   = "65+"
+    "0-4"  = "0-4",
+    "5-24" = "5-24",
+    "25+"  = "25+"
   )
   
-  casa_count_cols <- c("tested", "inf_a_pos", "inf_b_pos", "sars_cov2_pos", "vsr_pos",
-                       "pcr_pos", "igm_pos", "ns1_pos", "total_tested_deng")
+  week_rows  <- function(df) if ("period" %in% names(df)) dplyr::filter(df, period == "week")  else df
+  month_rows <- function(df) if ("period" %in% names(df)) dplyr::filter(df, period == "month") else df[0, ]
   
-  build_age_monthly <- function(df, threshold = casa_threshold) {
-    has_surv <- "surveilled" %in% names(df)
-    
-    df <- df %>%
-      mutate(week_start = as.Date(week_start),
-             age_grp    = unname(age_group_map[as.character(age_grp)]),
-             .w         = if (has_surv) as.numeric(surveilled) else 1) %>%
-      filter(!is.na(age_grp))
-    
-    inc_cols <- grep("_inc$", names(df), value = TRUE)
-    
-    wmean <- function(x, w) {
-      ok <- !is.na(x) & !is.na(w)
-      if (!any(ok)) return(NA_real_)
-      if (sum(w[ok]) > 0) sum(x[ok] * w[ok]) / sum(w[ok]) else mean(x[ok])
-    }
-    
-    weekly <- df %>%
-      group_by(age_grp, week_start) %>%
-      summarise(
-        across(all_of(inc_cols), ~ wmean(as.numeric(.x), .w)),
-        across(any_of(casa_count_cols), ~ sum(as.numeric(.x), na.rm = TRUE)),
-        surveilled = if (has_surv) sum(.w, na.rm = TRUE) else NA_real_,
-        .groups = "drop"
-      )
-    
-    monthly <- weekly %>%
-      mutate(month = floor_date(week_start, "month")) %>%
-      group_by(age_grp, month) %>%
-      summarise(
-        across(all_of(inc_cols), ~ mean(.x, na.rm = TRUE)),
-        across(any_of(casa_count_cols), ~ sum(.x, na.rm = TRUE)),
-        surveilled = mean(surveilled, na.rm = TRUE),
-        .groups = "drop"
-      ) %>%
-      mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA_real_, .x)))
-    
-    if ("tested" %in% names(monthly)) {
-      monthly <- monthly %>% mutate(small_month = is.na(tested) | tested < threshold)
-    } else {
-      casa_m <- vigicasa_inc %>%
-        mutate(month = floor_date(as.Date(week_start), "month")) %>%
-        group_by(month) %>%
-        summarise(tested_all = sum(as.numeric(tested), na.rm = TRUE), .groups = "drop")
-      monthly <- monthly %>%
-        left_join(casa_m, by = "month") %>%
-        mutate(small_month = is.na(tested_all) | tested_all < threshold) %>%
-        select(-tested_all)
-    }
-    
-    monthly %>%
-      group_by(month) %>%
-      mutate(small_month = any(small_month)) %>%
-      ungroup()
+  monthly_rows <- function(df, group_var) {
+    month_rows(df) %>%
+      filter(!is.na(.data[[group_var]])) %>%
+      mutate(month = as.Date(month))
   }
   
-  resp_incidence_age_monthly <- build_age_monthly(resp_incidence_age)
+  vigicasa_deng_monthly <- month_rows(vigicasa_inc) %>%
+    mutate(month = as.Date(month))
   
-  resp_incidence_municipio <- resp_incidence_municipio %>%
+  vigicasa_inc <- week_rows(vigicasa_inc)
+  
+  age_monthly       <- monthly_rows(resp_incidence_age,       "age_grp")
+  deng_muni_monthly <- monthly_rows(resp_incidence_municipio, "municipio_recent")
+  deng_sex_monthly  <- monthly_rows(resp_incidence_sex,       "sex")
+  
+  resp_incidence_municipio <- week_rows(resp_incidence_municipio) %>%
     filter(!is.na(municipio_recent)) %>%
     add_strata_suppression("municipio_recent")
   
-  resp_incidence_sex <- add_strata_suppression(resp_incidence_sex, "sex")
+  resp_incidence_sex <- add_strata_suppression(week_rows(resp_incidence_sex), "sex")
   
   filtered_tab5b <- reactive({
     vigicasa_inc %>%
@@ -3499,14 +3487,7 @@ server <- function(input, output) {
       ) %>%
       layout(
         barmode       = "overlay",
-        xaxis = list(
-          title      = if (es) "Semana" else "Week",
-          type       = "date",
-          tickformat = "%b %Y",
-          dtick      = "M1",
-          tickangle  = -45,
-          tickfont   = list(size = 10)
-        ),
+        xaxis         = week_xaxis(es),
         yaxis         = list(title = if (es) "# Muestreados" else "# Tested"),
         legend        = list(orientation = "h", x = 0, y = -0.25),
         hovermode     = "closest",
@@ -3519,26 +3500,37 @@ server <- function(input, output) {
   # Incidence line chart (tab5b) — rolling solid + weekly dashed --------------
   
   casa_footnote <- function(es) {
-    txt <- if (isTRUE(es)) {
-      "Notas:
-      1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos
-      más reciente (promedio móvil de 2 semanas).
-      2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al
-      período previo al uso del formulario de vigilancia."
-    } else {
-      "Notes:
-      1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data
-      (2-week rolling average).
-      2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period
-      before the surveillance form was in use."
-    }  }
-  
-  casa_footnote_monthly <- function(es) {
     if (isTRUE(es)) {
-      "Notas:<br>1. Los datos por grupo de edad se presentan por mes: la incidencia es el promedio de la incidencia semanal del mes y los conteos son totales mensuales.<br>2. Se suprimen los meses en que algún grupo de edad tiene menos de 5 personas muestreadas."
+      paste0("Notas:<br>",
+             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
+             "más reciente (promedio móvil de 2 semanas).<br>",
+             "2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al<br>",
+             "período previo al uso del formulario de vigilancia.")
     } else {
-      "Notes:<br>1. Age-group data are shown by month: incidence is the average weekly incidence within the month, and counts are monthly totals.<br>2. Months in which any age group has fewer than 5 people tested are suppressed."
+      paste0("Notes:<br>",
+             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
+             "(2-week rolling average).<br>",
+             "2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period<br>",
+             "before the surveillance form was in use.")
     }
+  }
+  
+  casa_footnote_monthly <- function(es, group = NULL) {
+    g_es <- if (is.null(group)) NULL else c(age = "grupo de edad", muni = "municipio",    sex = "sexo")[[group]]
+    g_en <- if (is.null(group)) NULL else c(age = "age group",     muni = "municipality", sex = "sex")[[group]]
+    if (isTRUE(es)) {
+      paste0("Notas:<br>1. La incidencia mensual es el número de casos por 1,000 personas vigiladas por mes (personas-mes); los conteos son totales mensuales.<br>",
+             if (is.null(group)) "2. Se suprimen los meses con menos de 5 personas muestreadas.<br>3. El denominador antes del 11-01-2026 es estimado (250); los meses anteriores a esta fecha corresponden al<br>período previo al uso del formulario de vigilancia."
+             else paste0("2. Se suprimen los meses en que algún ", g_es, " tiene menos de 5 personas muestreadas."))
+    } else {
+      paste0("Notes:<br>1. Monthly incidence is cases per 1,000 people surveilled per month (person-months); counts are monthly totals.<br>",
+             if (is.null(group)) "2. Months with fewer than 5 people tested are suppressed.<br>3. The denominator prior to 01-11-2026 is estimated (250); months before this date correspond to the period<br>before the surveillance form was in use."
+             else paste0("2. Months in which any ", g_en, " has fewer than 5 people tested are suppressed."))
+    }
+  }
+  
+  monthly_yaxis <- function(es) {
+    list(title = if (es) "Casos por 1,000 personas por mes" else "Cases per 1,000 people per month")
   }
   
   output$incidence_plot_tab5b <- renderPlotly({
@@ -3550,6 +3542,75 @@ server <- function(input, output) {
     col_roll <- pathogen_inc_roll_col(p_key)
     col_raw  <- pathogen_inc_col(p_key)
     is_arbo  <- p_key %in% c("deng", "ali")
+    
+    if (is_arbo) {
+      d_m <- vigicasa_deng_monthly %>%
+        filter(
+          month >= floor_date(as.Date(input$date_range_tab5b[1]), "month"),
+          month <= as.Date(input$date_range_tab5b[2])
+        ) %>%
+        mutate(
+          inc_month = .data[[pathogen_inc_month_col(p_key)]],
+          month_chr = format(month, "%m/%Y")
+        )
+      
+      if (nrow(d_m) == 0) {
+        return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
+      }
+      
+      d_m$pos_n    <- casa_pos_count(d_m, p_key)
+      d_m$tested_n <- casa_tested_count(d_m, p_key)
+      
+      d_m <- d_m %>%
+        mutate(hover_text = paste0(
+          "<b>", label, " — ", if (es) "mensual" else "monthly", "</b><br>",
+          if (es) "Mes: " else "Month: ", month_chr, "<br>",
+          if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): ",
+          round(inc_month, 2), "<br>",
+          casa_count_lines(pos_n, tested_n, es),
+          if (es) "Vigilados (promedio): " else "Surveilled (avg): ", round(surveilled_avg)
+        )) %>%
+        mutate(hover_text = if_else(small_month_deng,
+                                    suppressed_hover_month(label, month_chr, es),
+                                    hover_text))
+      
+      return(
+        plot_ly(d_m, x = ~month) %>%
+          add_trace(
+            y         = ~inc_month,
+            type      = "scatter",
+            mode      = "lines+markers",
+            name      = if (es) paste(label, "— mensual") else paste(label, "— monthly"),
+            line      = list(color = color, width = 2, dash = "solid"),
+            marker    = list(color = color, size = 6),
+            text      = ~hover_text,
+            hoverinfo = "text"
+          ) %>%
+          layout(
+            xaxis         = month_xaxis(es),
+            yaxis         = monthly_yaxis(es),
+            annotations   = list(
+              list(
+                text      = casa_footnote_monthly(es),
+                x         = 0,
+                y         = -0.5,
+                xref      = "paper",
+                yref      = "paper",
+                xanchor   = "left",
+                yanchor   = "top",
+                showarrow = FALSE,
+                align     = "left",
+                font      = list(size = 10, color = "gray")
+              )
+            ),
+            legend        = list(orientation = "h", x = 0, y = -0.25),
+            hovermode     = "closest",
+            margin        = list(b = 260, t = 40, l = 60, r = 20),
+            plot_bgcolor  = "white",
+            paper_bgcolor = "white"
+          )
+      )
+    }
     
     if (nrow(d) == 0) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
@@ -3567,8 +3628,8 @@ server <- function(input, output) {
     
     d <- d %>%
       mutate(
-        hide_week   = if (is_arbo) small_week_deng else small_week,
-        hide_roll   = if (is_arbo) suppress_hover_deng else suppress_hover,
+        hide_week   = small_week,
+        hide_roll   = suppress_hover,
         count_lines = casa_count_lines(pos_n, tested_n, es),
         inc_roll    = .data[[col_roll]],
         hover_roll  = paste0(
@@ -3636,14 +3697,7 @@ server <- function(input, output) {
     
     p %>%
       layout(
-        xaxis = list(
-          title      = if (es) "Semana" else "Week",
-          type       = "date",
-          tickformat = "%b %Y",
-          dtick      = "M1",
-          tickangle  = -45,
-          tickfont   = list(size = 10)
-        ),
+        xaxis         = week_xaxis(es),
         yaxis         = list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
         annotations   = list(
           list(
@@ -3668,32 +3722,33 @@ server <- function(input, output) {
   })
   
   age_colors <- c(
-    "0-4"   = "#E41A1C",
-    "5-24"  = "#377EB8",
-    "25-49" = "#4DAF4A",
-    "50-64" = "#FF7F00",
-    "65+"   = "#984EA3"
+    "0-4"  = "#E41A1C",
+    "5-24" = "#377EB8",
+    "25+"  = "#4DAF4A"
   )
   
   output$age_incidence_plot_tab5b <- renderPlotly({
     es      <- input$language_tab5b == "es"
     p_key   <- input$pathogen_tab5b
     label   <- pathogen_label(p_key, es)
-    col_raw <- pathogen_inc_col(p_key)
+    is_arbo <- p_key %in% c("deng", "ali")
+    col_raw <- pathogen_inc_month_col(p_key)
+    src     <- age_monthly
     
-    if (is.null(col_raw) || !(col_raw %in% names(resp_incidence_age_monthly))) {
+    if (is.null(col_raw) || nrow(src) == 0 || !(col_raw %in% names(src))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por edad aún no disponibles") else paste(label, "- age-stratified data not yet available")))
     }
     
-    d <- resp_incidence_age_monthly %>%
+    d <- src %>%
       filter(
         month >= floor_date(as.Date(input$date_range_tab5b[1]), "month"),
         month <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(
         inc_month = .data[[col_raw]],
-        month_chr = format(month, "%m/%Y")
+        month_chr = format(month, "%m/%Y"),
+        hide      = if (is_arbo) small_month_deng else small_month
       )
     
     if (nrow(d) == 0) {
@@ -3720,12 +3775,12 @@ server <- function(input, output) {
         mutate(hover_text = paste0(
           "<b>", label, " | ", ag, " — ", if (es) "mensual" else "monthly", "</b><br>",
           if (es) "Mes: " else "Month: ", month_chr, "<br>",
-          if (es) "Incidencia (por 1,000, promedio semanal): " else "Incidence (per 1,000, weekly avg): ",
+          if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): ",
           round(inc_month, 2), "<br>",
           casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados (promedio semanal): " else "Surveilled (weekly avg): ", round(surveilled)
+          if (es) "Vigilados (promedio): " else "Surveilled (avg): ", round(surveilled_avg)
         )) %>%
-        mutate(hover_text = if_else(small_month,
+        mutate(hover_text = if_else(hide,
                                     suppressed_hover_month(paste0(label, " | ", ag), month_chr, es),
                                     hover_text))
       
@@ -3747,10 +3802,10 @@ server <- function(input, output) {
     
     p %>% layout(
       xaxis         = month_xaxis(es),
-      yaxis         = list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
+      yaxis         = monthly_yaxis(es),
       annotations   = list(
         list(
-          text      = casa_footnote_monthly(es),
+          text      = casa_footnote_monthly(es, "age"),
           x         = 0,
           y         = -0.6,
           xref      = "paper",
@@ -3770,26 +3825,36 @@ server <- function(input, output) {
     )
   })
   
-  output$municipio_incidence_plot_tab5b <- renderPlotly({
-    es       <- input$language_tab5b == "es"
-    p_key    <- input$pathogen_tab5b
-    label    <- pathogen_label(p_key, es)
-    col_roll <- pathogen_inc_roll_col(p_key)
+  strata_incidence_plot <- function(es, p_key, group_var, weekly_src, monthly_src,
+                                    level_label, level_colors, footnote_group, levels = NULL) {
+    label   <- pathogen_label(p_key, es)
+    is_arbo <- p_key %in% c("deng", "ali")
     
-    if (is.null(col_roll) || !(col_roll %in% names(resp_incidence_municipio))) {
-      return(plotly_empty() %>%
-               layout(title = if (es) paste(label, "- datos por municipio aún no disponibles") else paste(label, "- municipality-stratified data not yet available")))
+    src <- if (is_arbo) monthly_src else weekly_src
+    col <- if (is_arbo) pathogen_inc_month_col(p_key) else pathogen_inc_roll_col(p_key)
+    
+    if (is.null(col) || nrow(src) == 0 || !(col %in% names(src))) {
+      return(NULL)
     }
     
-    d <- resp_incidence_municipio %>%
-      filter(
-        week_start >= as.Date(input$date_range_tab5b[1]),
-        week_start <= as.Date(input$date_range_tab5b[2])
-      ) %>%
-      mutate(
-        inc_roll       = .data[[col_roll]],
-        week_start_chr = as.character(week_start)
-      )
+    d <- if (is_arbo) {
+      src %>%
+        filter(
+          month >= floor_date(as.Date(input$date_range_tab5b[1]), "month"),
+          month <= as.Date(input$date_range_tab5b[2])
+        ) %>%
+        mutate(x_date = month, time_chr = format(month, "%m/%Y"), hide = small_month_deng,
+               surv_n = surveilled_avg)
+    } else {
+      src %>%
+        filter(
+          week_start >= as.Date(input$date_range_tab5b[1]),
+          week_start <= as.Date(input$date_range_tab5b[2])
+        ) %>%
+        mutate(x_date = week_start, time_chr = as.character(week_start), hide = suppress_hover,
+               surv_n = surveilled)
+    }
+    d <- d %>% mutate(inc_plot = as.numeric(.data[[col]]))
     
     if (nrow(d) == 0) {
       return(plotly_empty() %>%
@@ -3799,65 +3864,59 @@ server <- function(input, output) {
     d$pos_n    <- casa_pos_count(d, p_key)
     d$tested_n <- casa_tested_count(d, p_key)
     
-    municipio_levels  <- sort(unique(d$municipio_recent))
-    municipio_palette <- setNames(
-      rep_len(c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02"),
-              length(municipio_levels)),
-      municipio_levels
-    )
+    time_lbl <- if (is_arbo) { if (es) "Mes: " else "Month: " } else { if (es) "Semana: " else "Week: " }
+    inc_lbl  <- if (is_arbo) { if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): " }
+    else         { if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): " }
+    surv_lbl <- if (is_arbo) { if (es) "Vigilados (promedio): " else "Surveilled (avg): " }
+    else         { if (es) "Vigilados: " else "Surveilled: " }
+    
+    lvls <- if (is.null(levels)) sort(unique(d[[group_var]])) else intersect(levels, unique(d[[group_var]]))
     
     p <- plot_ly()
     
-    for (mun in municipio_levels) {
-      d_mun     <- filter(d, municipio_recent == mun)
-      color     <- municipio_palette[[as.character(mun)]]
-      mun_label <- municipio_label(mun)
+    for (lv in lvls) {
+      d_lv     <- d[d[[group_var]] == lv & !is.na(d[[group_var]]), ]
+      color    <- level_colors(lv)
+      lv_label <- level_label(lv)
       
-      if (nrow(d_mun) == 0) next
+      if (nrow(d_lv) == 0) next
       
-      d_mun <- d_mun %>%
+      d_lv <- d_lv %>%
         mutate(hover_text = paste0(
-          "<b>", label, " | ", mun_label, "</b><br>",
-          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
-          round(inc_roll, 2), "<br>",
+          "<b>", label, " | ", lv_label, "</b><br>",
+          time_lbl, time_chr, "<br>",
+          inc_lbl, round(inc_plot, 2), "<br>",
           casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados: " else "Surveilled: ", surveilled
+          surv_lbl, round(as.numeric(surv_n))
         )) %>%
-        mutate(hover_text = if_else(suppress_hover,
-                                    gihsn_suppressed_hover(paste0(label, " | ", mun_label),
-                                                           week_start_chr, es),
-                                    hover_text))
+        mutate(hover_text = if_else(
+          hide,
+          if (is_arbo) suppressed_hover_month(paste0(label, " | ", lv_label), time_chr, es)
+          else         gihsn_suppressed_hover(paste0(label, " | ", lv_label), time_chr, es),
+          hover_text))
       
       p <- p %>%
         add_trace(
-          data        = d_mun,
-          x           = ~week_start,
-          y           = ~inc_roll,
+          data        = d_lv,
+          x           = ~x_date,
+          y           = ~inc_plot,
           type        = "scatter",
           mode        = "lines+markers",
-          name        = mun_label,
-          legendgroup = as.character(mun),
+          name        = lv_label,
+          legendgroup = as.character(lv),
           line        = list(color = color, width = 2, dash = "solid"),
-          marker      = list(color = color, size = 4),
+          marker      = list(color = color, size = if (is_arbo) 6 else 4),
           text        = ~hover_text,
           hoverinfo   = "text"
         )
     }
     
     p %>% layout(
-      xaxis = list(
-        title      = if (es) "Semana" else "Week",
-        type       = "date",
-        tickformat = "%b %Y",
-        dtick      = "M1",
-        tickangle  = -45,
-        tickfont   = list(size = 10)
-      ),
-      yaxis         = list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
+      xaxis         = if (is_arbo) month_xaxis(es) else week_xaxis(es),
+      yaxis         = if (is_arbo) monthly_yaxis(es) else list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
       annotations   = list(
         list(
-          text      = casa_footnote(es),
+          text      = if (is_arbo) casa_footnote_monthly(es, footnote_group) else casa_footnote(es),
           x         = 0,
           y         = -0.6,
           xref      = "paper",
@@ -3875,6 +3934,35 @@ server <- function(input, output) {
       plot_bgcolor  = "white",
       paper_bgcolor = "white"
     )
+  }
+  
+  output$municipio_incidence_plot_tab5b <- renderPlotly({
+    es    <- input$language_tab5b == "es"
+    p_key <- input$pathogen_tab5b
+    label <- pathogen_label(p_key, es)
+    
+    mun_levels  <- sort(unique(c(as.character(resp_incidence_municipio$municipio_recent),
+                                 as.character(deng_muni_monthly$municipio_recent))))
+    mun_palette <- setNames(
+      rep_len(c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02"),
+              length(mun_levels)),
+      mun_levels
+    )
+    
+    p <- strata_incidence_plot(
+      es, p_key, "municipio_recent",
+      weekly_src     = resp_incidence_municipio,
+      monthly_src    = deng_muni_monthly,
+      level_label    = municipio_label,
+      level_colors   = function(lv) mun_palette[[as.character(lv)]],
+      footnote_group = "muni"
+    )
+    
+    if (is.null(p)) {
+      return(plotly_empty() %>%
+               layout(title = if (es) paste(label, "- datos por municipio aún no disponibles") else paste(label, "- municipality-stratified data not yet available")))
+    }
+    p
     
   })  # closes municipio_incidence_plot_tab5b
   
@@ -3895,105 +3983,24 @@ server <- function(input, output) {
   )
   
   output$sex_incidence_plot_tab5b <- renderPlotly({
-    es       <- input$language_tab5b == "es"
-    p_key    <- input$pathogen_tab5b
-    label    <- pathogen_label(p_key, es)
-    col_roll <- pathogen_inc_roll_col(p_key)
+    es    <- input$language_tab5b == "es"
+    p_key <- input$pathogen_tab5b
+    label <- pathogen_label(p_key, es)
     
-    if (is.null(col_roll) || !(col_roll %in% names(resp_incidence_sex))) {
+    p <- strata_incidence_plot(
+      es, p_key, "sex",
+      weekly_src     = resp_incidence_sex,
+      monthly_src    = deng_sex_monthly,
+      level_label    = function(lv) sex_label(lv, es),
+      level_colors   = function(lv) if (lv %in% names(sex_colors)) sex_colors[[lv]] else "#7F7F7F",
+      footnote_group = "sex"
+    )
+    
+    if (is.null(p)) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por sexo aún no disponibles") else paste(label, "- sex-stratified data not yet available")))
     }
-    
-    d <- resp_incidence_sex %>%
-      filter(
-        week_start >= as.Date(input$date_range_tab5b[1]),
-        week_start <= as.Date(input$date_range_tab5b[2])
-      ) %>%
-      mutate(
-        inc_roll       = .data[[col_roll]],
-        week_start_chr = as.character(week_start)
-      )
-    
-    if (nrow(d) == 0) {
-      return(plotly_empty() %>%
-               layout(title = if (es) "No hay datos disponibles" else "No data available"))
-    }
-    
-    d$pos_n    <- casa_pos_count(d, p_key)
-    d$tested_n <- casa_tested_count(d, p_key)
-    
-    sex_levels <- sort(unique(d$sex))
-    
-    p <- plot_ly()
-    
-    for (sx in sex_levels) {
-      d_sx     <- filter(d, sex == sx)
-      color    <- if (sx %in% names(sex_colors)) sex_colors[[sx]] else "#7F7F7F"
-      sx_label <- sex_label(sx, es)
-      
-      if (nrow(d_sx) == 0) next
-      
-      d_sx <- d_sx %>%
-        mutate(hover_text = paste0(
-          "<b>", label, " | ", sx_label, "</b><br>",
-          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
-          round(inc_roll, 2), "<br>",
-          casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados: " else "Surveilled: ", surveilled
-        )) %>%
-        mutate(hover_text = if_else(suppress_hover,
-                                    gihsn_suppressed_hover(paste0(label, " | ", sx_label),
-                                                           week_start_chr, es),
-                                    hover_text))
-      
-      p <- p %>%
-        add_trace(
-          data        = d_sx,
-          x           = ~week_start,
-          y           = ~inc_roll,
-          type        = "scatter",
-          mode        = "lines+markers",
-          name        = sx_label,
-          legendgroup = sx,
-          line        = list(color = color, width = 2, dash = "solid"),
-          marker      = list(color = color, size = 4),
-          text        = ~hover_text,
-          hoverinfo   = "text"
-        )
-    }
-    
-    p %>% layout(
-      xaxis = list(
-        title      = if (es) "Semana" else "Week",
-        type       = "date",
-        tickformat = "%b %Y",
-        dtick      = "M1",
-        tickangle  = -45,
-        tickfont   = list(size = 10)
-      ),
-      yaxis         = list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
-      annotations   = list(
-        list(
-          text      = casa_footnote(es),
-          x         = 0,
-          y         = -0.6,
-          xref      = "paper",
-          yref      = "paper",
-          xanchor   = "left",
-          yanchor   = "top",
-          showarrow = FALSE,
-          align     = "left",
-          font      = list(size = 10, color = "gray")
-        )
-      ),
-      legend        = list(orientation = "h", x = 0, y = -0.3),
-      hovermode     = "closest",
-      margin        = list(b = 260, t = 40, l = 60, r = 20),
-      plot_bgcolor  = "white",
-      paper_bgcolor = "white"
-    )
+    p
   })
   
   # --------------------------------------------------------------------------
