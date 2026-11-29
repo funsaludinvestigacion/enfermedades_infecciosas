@@ -17,7 +17,6 @@ vigicasa <-
   )$data
 
 # Processing -----------------------------------------------------------------
-
 ##date from epi form (respiratory)
 vigicasa$f_muestra <- ymd(vigicasa$f_muestra)
 
@@ -617,7 +616,6 @@ resp_incidence_w <- resp_incidence_w %>%
       lag(small_week_deng,  default = FALSE) |
       lead(small_week_deng, default = FALSE)
   )
-write.csv(resp_incidence_w, "docs/vigicasa_resp_weekly.csv")
 
 
 surv_month <- counts_weekly %>%
@@ -653,10 +651,16 @@ deng_monthly <- surv_month %>%
   mutate(
     ali_inc_month  = 1000 * total_tested_deng / person_months,
     deng_inc_month = 1000 * deng_pos          / person_months,
-    small_month    = total_tested_deng < suppress_threshold
+    small_month_deng = total_tested_deng < suppress_threshold
   )
 
-write.csv(deng_monthly, "docs/vigicasa_deng_monthly.csv", row.names = FALSE, na = "")
+resp_incidence_w <- bind_rows(
+  resp_incidence_w %>% mutate(period = "week",  month = as.Date(NA)),
+  deng_monthly     %>% mutate(period = "month", week_start = as.Date(NA))
+) %>%
+  relocate(period, month, .after = week_start)
+
+write.csv(resp_incidence_w, "docs/vigicasa_resp_weekly.csv", na = "")
 
 
 ##### Dengue results by age group #####
@@ -900,7 +904,7 @@ deng_monthly_muni <- deng_results_muni %>%
 flag_small_month <- function(df) {
   df %>%
     group_by(month) %>%
-    mutate(small_month = any(total_tested_deng < suppress_threshold)) %>%
+    mutate(small_month_deng = any(total_tested_deng < suppress_threshold)) %>%
     ungroup()
 }
 
@@ -908,10 +912,48 @@ deng_monthly_age  <- flag_small_month(deng_monthly_age)
 deng_monthly_sex  <- flag_small_month(deng_monthly_sex)
 deng_monthly_muni <- flag_small_month(deng_monthly_muni)
 
+resp_monthly_age <- resp_results_age_sex %>%
+  filter(f_muestra >= as.Date("2026-01-11"), !is.na(age_grp)) %>%
+  mutate(month = floor_date(f_muestra, "month")) %>%
+  group_by(month, age_grp) %>%
+  summarise(
+    tested        = n_distinct(record_id, f_muestra),
+    sars_cov2_pos = sum(virus_detectado___4 == 1, na.rm = TRUE),
+    inf_a_pos     = sum(virus_detectado___2 == 1, na.rm = TRUE),
+    inf_b_pos     = sum(virus_detectado___3 == 1, na.rm = TRUE),
+    vsr_pos       = sum(virus_detectado___5 == 1, na.rm = TRUE),
+    inf_a_h1n1    = sum(subtipo_infa == "H1N1",   na.rm = TRUE),
+    inf_a_h3n2    = sum(subtipo_infa == "H3N2",   na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  complete(month, age_grp,
+           fill = list(tested = 0, sars_cov2_pos = 0, inf_a_pos = 0, inf_b_pos = 0,
+                       vsr_pos = 0, inf_a_h1n1 = 0, inf_a_h3n2 = 0)) %>%
+  left_join(surv_age_month, by = c("month", "age_grp")) %>%
+  mutate(
+    ari_inc_month     = 1000 * tested        / person_months,
+    flua_inc_month    = 1000 * inf_a_pos     / person_months,
+    flub_inc_month    = 1000 * inf_b_pos     / person_months,
+    scv2_inc_month    = 1000 * sars_cov2_pos / person_months,
+    rsv_inc_month     = 1000 * vsr_pos       / person_months,
+    flu_gen_inc_month = 1000 * (inf_a_pos + inf_b_pos) / person_months,
+    h1n1_inc_month    = 1000 * inf_a_h1n1    / person_months,
+    h3n2_inc_month    = 1000 * inf_a_h3n2    / person_months
+  ) %>%
+  group_by(month) %>%
+  mutate(small_month = any(tested < suppress_threshold)) %>%
+  ungroup()
+
+monthly_age <- full_join(
+  resp_monthly_age,
+  deng_monthly_age %>% dplyr::select(-c(person_days, surveilled_avg, person_months)),
+  by = c("month", "age_grp")
+)
+
 ##### Combine weekly resp + monthly dengue into the same outputs #####
 resp_incidence_age <- bind_rows(
   resp_incidence_age %>% mutate(period = "week",  month = as.Date(NA)),
-  deng_monthly_age   %>% mutate(period = "month", week_start = as.Date(NA))
+  monthly_age        %>% mutate(period = "month", week_start = as.Date(NA))
 ) %>%
   relocate(period, month, .after = week_start)
 

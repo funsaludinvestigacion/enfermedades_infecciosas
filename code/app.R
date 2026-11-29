@@ -3396,10 +3396,7 @@ server <- function(input, output) {
       mutate(month = as.Date(month))
   }
   
-  vigicasa_deng_monthly <- month_rows(vigicasa_inc) %>%
-    mutate(month = as.Date(month))
-  
-  vigicasa_inc <- week_rows(vigicasa_inc)
+  vigicasa_deng_monthly <- vigicasa_inc_month
   
   age_monthly       <- monthly_rows(resp_incidence_age,       "age_grp")
   deng_muni_monthly <- monthly_rows(resp_incidence_municipio, "municipio_recent")
