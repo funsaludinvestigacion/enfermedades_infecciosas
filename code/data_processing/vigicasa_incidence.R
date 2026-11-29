@@ -890,14 +890,8 @@ deng_monthly_muni <- deng_results_muni %>%
            fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
   left_join(surv_muni_month, by = c("month", "municipio_recent")) %>%
   mutate(
-    ali_inc_month    = 1000 * total_tested_deng / person_months,
-    deng_inc_month   = 1000 * deng_pos          / person_months,
-    municipio_recent = case_when(
-      municipio_recent == 1 ~ "Coatepeque",
-      municipio_recent == 2 ~ "La Blanca",
-      municipio_recent == 3 ~ "Caballo Blanco - (Valle Lirio)",
-      TRUE                  ~ "Otro"
-    )
+    ali_inc_month  = 1000 * total_tested_deng / person_months,
+    deng_inc_month = 1000 * deng_pos          / person_months
   )
 
 
