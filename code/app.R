@@ -2673,7 +2673,7 @@ server <- function(input, output) {
         hover_text = paste0(
           "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000 por semana): " else "Incidence (per 1,000 per week): ", round(inc_value, 2), "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
           if (es) "Pruebas Positivas: " else "Positive Tests: ", pos_count, "<br>",
           denom_label, denom_value, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
@@ -2719,11 +2719,11 @@ server <- function(input, output) {
           tickfont   = list(size = 10)
         ),
         yaxis = list(
-          title     = if (es) "Pruebas Positivas por 1,000 Personas por Semana" else "Positive Tests per 1,000 People per Week",
+          title     = if (es) "Pruebas Positivas por 1,000 Personas" else "Positive Tests per 1,000 People",
           rangemode = "tozero"
         ),
         yaxis2 = list(
-          title      = if (es) "ARI (muestreados) por 1,000 Personas por Semana" else "ARI (tested) per 1,000 People per Week",
+          title      = if (es) "ARI (muestreados) por 1,000 Personas" else "ARI (tested) per 1,000 People",
           overlaying = "y",
           side       = "right",
           showgrid   = FALSE,
@@ -3041,7 +3041,7 @@ server <- function(input, output) {
         hover_text = paste0(
           "<b>", symptom_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000 por semana): " else "Incidence (per 1,000 per week): ", round(inc_value, 2), "<br>",
+          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
           if (es) "Casos: " else "Cases: ", raw_count, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
         )
@@ -3083,7 +3083,7 @@ server <- function(input, output) {
           tickfont   = list(size = 10)
         ),
         yaxis         = list(
-          title = if (es) "Casos por 1,000 Personas por Semana" else "Cases per 1,000 People per Week"
+          title = if (es) "Casos por 1,000 Personas" else "Cases per 1,000 People"
         ),
         annotations   = list(
           list(
@@ -3530,11 +3530,11 @@ server <- function(input, output) {
     g_es <- if (is.null(group)) NULL else c(age = "grupo de edad", muni = "municipio",    sex = "sexo")[[group]]
     g_en <- if (is.null(group)) NULL else c(age = "age group",     muni = "municipality", sex = "sex")[[group]]
     if (isTRUE(es)) {
-      paste0("Notas:<br>1. La incidencia mensual es el número de casos por 1,000 personas vigiladas por mes (personas-mes); los conteos son totales mensuales.<br>",
+      paste0("Notas:<br>1. La incidencia mensual es el número de casos por 1,000 personas vigiladas en el mes; los conteos son totales mensuales.<br>",
              if (is.null(group)) "2. Se suprimen los meses con menos de 5 personas muestreadas.<br>3. El denominador antes del 11-01-2026 es estimado (250); los meses anteriores a esta fecha corresponden al<br>período previo al uso del formulario de vigilancia."
              else paste0("2. Se suprimen los meses en que algún ", g_es, " tiene menos de 5 personas muestreadas."))
     } else {
-      paste0("Notes:<br>1. Monthly incidence is cases per 1,000 people surveilled per month (person-months); counts are monthly totals.<br>",
+      paste0("Notes:<br>1. Monthly incidence is cases per 1,000 people surveilled during the month; counts are monthly totals.<br>",
              if (is.null(group)) "2. Months with fewer than 5 people tested are suppressed.<br>3. The denominator prior to 01-11-2026 is estimated (250); months before this date correspond to the period<br>before the surveillance form was in use."
              else paste0("2. Months in which any ", g_en, " has fewer than 5 people tested are suppressed."))
     }
@@ -3579,7 +3579,7 @@ server <- function(input, output) {
           if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): ",
           round(inc_month, 2), "<br>",
           casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados (promedio): " else "Surveilled (avg): ", round(surveilled_avg)
+          if (es) "Vigilados (mes): " else "Surveilled (month): ", surveilled_month
         )) %>%
         mutate(hover_text = if_else(small_month_deng,
                                     suppressed_hover_month(label, month_chr, es),
@@ -3789,7 +3789,7 @@ server <- function(input, output) {
           if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): ",
           round(inc_month, 2), "<br>",
           casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados (promedio): " else "Surveilled (avg): ", round(surveilled_avg)
+          if (es) "Vigilados (mes): " else "Surveilled (month): ", surveilled_month
         )) %>%
         mutate(hover_text = if_else(hide,
                                     suppressed_hover_month(paste0(label, " | ", ag), month_chr, es),
@@ -3855,7 +3855,7 @@ server <- function(input, output) {
           month <= as.Date(input$date_range_tab5b[2])
         ) %>%
         mutate(x_date = month, time_chr = format(month, "%m/%Y"), hide = small_month_deng,
-               surv_n = surveilled_avg)
+               surv_n = surveilled_month)
     } else {
       src %>%
         filter(
@@ -3878,7 +3878,7 @@ server <- function(input, output) {
     time_lbl <- if (is_arbo) { if (es) "Mes: " else "Month: " } else { if (es) "Semana: " else "Week: " }
     inc_lbl  <- if (is_arbo) { if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): " }
     else         { if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): " }
-    surv_lbl <- if (is_arbo) { if (es) "Vigilados (promedio): " else "Surveilled (avg): " }
+    surv_lbl <- if (is_arbo) { if (es) "Vigilados (mes): " else "Surveilled (month): " }
     else         { if (es) "Vigilados: " else "Surveilled: " }
     
     lvls <- if (is.null(levels)) sort(unique(d[[group_var]])) else intersect(levels, unique(d[[group_var]]))
@@ -4013,6 +4013,7 @@ server <- function(input, output) {
     }
     p
   })
+  
   
   # --------------------------------------------------------------------------
   #                             VIGIFINCA
