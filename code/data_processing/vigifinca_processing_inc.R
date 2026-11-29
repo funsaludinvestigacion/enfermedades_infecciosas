@@ -24,7 +24,6 @@ panta <-
   )$data
 
 # Processing -----------------------------------------------------------------
-
 # dates in the right format
 banasa$f_muestra <- ymd(banasa$f_muestra)
 banasa$fech_tom <- ymd(banasa$fech_tom)
@@ -114,20 +113,20 @@ resp_results <- vigifinca %>%
   mutate(
     source = "Resp",
     
- #Zero out flu and RSV results if within the cutoff range and enabled
-inf_a_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_a_pos),
-inf_a_neg = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_a_neg),
-inf_b_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_b_pos),
-sars_cov2_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, sars_cov2_pos),
-inf_b_neg = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_b_neg),
-vsr_pos   = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, vsr_pos),
-vsr_neg   = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, vsr_neg)
+    #Zero out flu and RSV results if within the cutoff range and enabled
+    inf_a_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_a_pos),
+    inf_a_neg = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_a_neg),
+    inf_b_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_b_pos),
+    sars_cov2_pos = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, sars_cov2_pos),
+    inf_b_neg = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, inf_b_neg),
+    vsr_pos   = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, vsr_pos),
+    vsr_neg   = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, vsr_neg)
   )
 
 # Dengue data -----------------------------------------------------------------
 dengue_results <- vigifinca %>%
   filter(
-      !is.na(fech_tom) 
+    !is.na(fech_tom) 
   ) %>%  # Only dengue, exclude anyone with f_muestra
   mutate(
     epiweek = epiweek(fech_tom),
@@ -143,7 +142,6 @@ dengue_results <- vigifinca %>%
     igm_neg = sum(p_igm == 2, na.rm = TRUE),
     igg_pos = sum(p_igg == 1, na.rm = TRUE),
     igg_neg = sum(p_igg == 2, na.rm = TRUE),
-    igg_neg = sum(p_igg == 2, na.rm = TRUE),
     pcr_pos = sum(p_pcr == 1, na.rm = TRUE),
     deng_pos = sum(ns1_pos == 1 |igm_pos == 1  |pcr_pos == 1 , na.rm = TRUE),
     .groups = "drop"
@@ -156,7 +154,7 @@ vigifinca_results <- bind_rows(resp_results, dengue_results) %>%
 
 # convert epiweek/year to date
 vigifinca_results <- vigifinca_results %>%
-  mutate(epiweek_date = as.Date(paste(year, epiweek, 0), format = "%Y %U %w"))
+  mutate(epiweek_date = floor_date(fecha_muestra, unit = "week", week_start = 7))
 
 
 vigifinca_results$week_start <- floor_date(vigifinca_results$fecha_muestra, unit = "week", week_start = 7)  # changed to fecha_vigilancia
@@ -165,7 +163,7 @@ vigifinca_results_week <- vigifinca_results %>% group_by(week_start, lugar, sour
   summarise(total_tested = sum(total_tested), inf_a_pos = sum(inf_a_pos), 
             inf_b_pos = sum(inf_b_pos), vsr_pos = sum(vsr_pos),
             ns1_pos = sum(ns1_pos), igm_pos = sum(igm_pos), igg_pos = sum(igg_pos), deng_pos = sum(deng_pos), scv2_pos = sum(sars_cov2_pos)
-           )
+  )
 
 
 
@@ -173,7 +171,7 @@ vigifinca_results_week <- vigifinca_results %>% group_by(week_start, lugar, sour
 vigifinca_results_week$month <- month(vigifinca_results_week$week_start)
 vigifinca_results_week$denom <- ifelse(vigifinca_results_week$lugar == "Pantaleon" & (vigifinca_results_week$month <6 | vigifinca_results_week$month >10), 7000,
                                        ifelse(vigifinca_results_week$lugar == "Pantaleon" ,5000, ifelse(vigifinca_results_week$lugar == "Banasa" & (vigifinca_results_week$month <4 | vigifinca_results_week$month >9),
-                                              2000, 3000  )))
+                                                                                                        2000, 3000  )))
 
 
 # Rolling data by farm -----------------------------------------------------------------
@@ -325,6 +323,73 @@ vigifinca_results_roll_overall$lugar <- "Overall"
 
 vigifinca_results_roll <- rbind(vigifinca_results_roll, vigifinca_results_roll_overall)
 
+# Monthly data by date tested -----------------------------------------------------------------
+
+finca_dates <- vigifinca_results %>%
+  group_by(source) %>%
+  summarise(
+    first_month = floor_date(min(fecha_muestra, na.rm = TRUE), "month"),
+    last_month  = floor_date(max(fecha_muestra, na.rm = TRUE), "month"),
+    .groups = "drop"
+  )
+
+vigifinca_results_m <- bind_rows(
+  vigifinca_results,
+  vigifinca_results %>% mutate(lugar = "Overall")
+) %>%
+  mutate(month_start = floor_date(fecha_muestra, "month")) %>%
+  group_by(month_start, lugar, source) %>%
+  summarise(
+    total_tested = sum(total_tested,  na.rm = TRUE),
+    inf_a_pos    = sum(inf_a_pos,     na.rm = TRUE),
+    inf_b_pos    = sum(inf_b_pos,     na.rm = TRUE),
+    vsr_pos      = sum(vsr_pos,       na.rm = TRUE),
+    scv2_pos     = sum(sars_cov2_pos, na.rm = TRUE),
+    ns1_pos      = sum(ns1_pos,       na.rm = TRUE),
+    igm_pos      = sum(igm_pos,       na.rm = TRUE),
+    igg_pos      = sum(igg_pos,       na.rm = TRUE),
+    pcr_pos      = sum(pcr_pos,       na.rm = TRUE),
+    deng_pos     = sum(deng_pos,      na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  complete(
+    month_start, lugar, source,
+    fill = list(total_tested = 0, inf_a_pos = 0, inf_b_pos = 0, vsr_pos = 0, scv2_pos = 0,
+                ns1_pos = 0, igm_pos = 0, igg_pos = 0, pcr_pos = 0, deng_pos = 0)
+  ) %>%
+  left_join(finca_dates, by = "source") %>%
+  filter(month_start >= first_month, month_start <= last_month) %>%
+  mutate(
+    m = month(month_start),
+    denom = case_when(
+      lugar == "Pantaleon" & (m < 6 | m > 10) ~ 7000,
+      lugar == "Pantaleon"                    ~ 5000,
+      lugar == "Banasa" & (m < 4 | m > 9)     ~ 2000,
+      lugar == "Banasa"                       ~ 3000,
+      lugar == "Overall" & (m < 4 | m > 10)   ~ 9000,
+      lugar == "Overall" & m < 6              ~ 10000,
+      lugar == "Overall" & m %in% 6:9         ~ 8000,
+      lugar == "Overall"                      ~ 7000
+    ),
+    person_months       = denom,
+    inf_a_pos_inc_month = inf_a_pos    / person_months,
+    inf_b_pos_inc_month = inf_b_pos    / person_months,
+    vsr_pos_inc_month   = vsr_pos      / person_months,
+    scv2_pos_inc_month  = scv2_pos     / person_months,
+    ns1_pos_inc_month   = ns1_pos      / person_months,
+    igm_pos_inc_month   = igm_pos      / person_months,
+    igg_pos_inc_month   = igg_pos      / person_months,
+    deng_pos_inc_month  = deng_pos     / person_months,
+    tested_inc_month    = total_tested / person_months,
+    period              = "month"
+  ) %>%
+  select(-m, -first_month, -last_month)
+
+vigifinca_results_roll <- bind_rows(
+  vigifinca_results_roll %>% mutate(period = "week"),
+  vigifinca_results_m
+)
+
 write.csv(vigifinca_results_roll, file = "docs/vigifinca_incidence.csv", row.names = FALSE)
 
 # Symptoms cleaning  -----------------------------------------------------------------
@@ -361,7 +426,7 @@ vigifinca <- vigifinca %>%
           vomito_d = sign_sintom___24, 
           vomito_sangre_d = sign_sintom___25, 
           manifestaciones_neurologicas_d = sign_sintom___26)
-          
+
 symptom_vars_r <- c(
   "fiebre_38", "ante_fiebre", "tos_p", "malestar", "dolor_decabeza",
   "dolor_muscular_articulaciones", "odinofagia", "rinorrea", "conjuntivitis",
@@ -422,6 +487,7 @@ symptom_deng_weekly <- symptom_results_deng %>%
 # denominators from incidence  processing -----------------------------------------------------------------
 
 counts <- vigifinca_results_roll %>% 
+  filter(period == "week") %>%
   dplyr::select(week_start, lugar, source, denom, total_tested, denom_roll, total_tested_roll) 
 
 
@@ -522,5 +588,45 @@ symptom_incidence_deng_combined <- bind_rows(
   symptom_incidence_deng_o 
 )
 
+# Monthly dengue symptoms by visit date -----------------------------------------------------------------
+
+symptom_results_deng_m <- vigifinca %>%
+  filter(!is.na(fecha_visita)) %>%
+  mutate(month_start = floor_date(fecha_visita, "month")) %>%
+  group_by(record_id, lugar, month_start) %>%
+  summarise(
+    across(all_of(symptom_vars_d), ~ as.integer(any(.x == 1, na.rm = TRUE))),
+    .groups = "drop"
+  )
+
+symptom_deng_monthly <- bind_rows(
+  symptom_results_deng_m,
+  symptom_results_deng_m %>% mutate(lugar = "Overall")
+) %>%
+  group_by(month_start, lugar) %>%
+  summarise(
+    across(all_of(symptom_vars_d), ~ sum(.x, na.rm = TRUE)),
+    .groups = "drop"
+  ) %>%
+  complete(month_start, lugar,
+           fill = as.list(setNames(rep(0, length(symptom_vars_d)), symptom_vars_d))) %>%
+  left_join(
+    vigifinca_results_m %>%
+      filter(source == "Deng") %>%
+      dplyr::select(month_start, lugar, person_months, total_tested),
+    by = c("month_start", "lugar")
+  ) %>%
+  mutate(
+    across(all_of(symptom_vars_d), ~ 1000 * .x / person_months, .names = "{.col}_inc_month"),
+    source = "Deng",
+    period = "month"
+  )
+
+symptom_incidence_deng_combined <- bind_rows(
+  symptom_incidence_deng_combined %>% mutate(period = "week"),
+  symptom_deng_monthly
+)
+
 write.csv(symptom_incidence_resp_combined, "docs/finca_symptom_incidence_resp.csv", row.names = FALSE)
 write.csv(symptom_incidence_deng_combined, "docs/finca_symptom_incidence_deng.csv", row.names = FALSE)
+
