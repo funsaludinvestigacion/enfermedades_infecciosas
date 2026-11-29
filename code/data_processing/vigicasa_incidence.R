@@ -13,7 +13,7 @@ uri <- "https://redcap.ucdenver.edu/api/"
 vigicasa <- 
   REDCapR::redcap_read(
     redcap_uri  = uri, 
-    token = "vigicasa_token"
+    token = vigicasa_token
   )$data
 
 # Processing -----------------------------------------------------------------
