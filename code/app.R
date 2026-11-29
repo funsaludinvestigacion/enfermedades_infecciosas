@@ -3151,8 +3151,8 @@ server <- function(input, output) {
     es    <- input$language_tab5b == "es"
     label <- pathogen_label(input$pathogen_tab5b, es)
     tags$h3(
-      if (es) paste("VigiCasa - Incidencia por Grupo de Edad (Promedio móvil de 3 semanas) —", label)
-      else paste("Incidence by Age Group (3-week Rolling Average) —",     label),
+      if (es) paste("VigiCasa - Incidencia por Grupo de Edad (Mensual) —", label)
+      else paste("VigiCasa - Incidence by Age Group (Monthly) —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
@@ -3286,10 +3286,24 @@ server <- function(input, output) {
     )
   }
   
+  suppressed_hover_month <- function(label, month_chr, es) {
+    paste0(
+      "<b>", label, "</b><br>",
+      if (es) "Mes: " else "Month: ", month_chr, "<br>",
+      if (es) "<i>Datos suprimidos (menos de 5 personas analizadas)</i>"
+      else    "<i>Data suppressed (fewer than 5 people tested)</i>"
+    )
+  }
+  
+  month_xaxis <- function(es) {
+    list(title = if (es) "Mes" else "Month", type = "date", tickformat = "%b %Y",
+         dtick = "M1", tickangle = -45, tickfont = list(size = 10))
+  }
+  
   municipio_label_map <- c(
     "1" = "Coatepeque",
     "2" = "La Blanca",
-    "NA" = "NA"
+    "3" = "Caballo Blanco - (Valle Lirio)"
   )
   
   municipio_label <- function(code) {
@@ -3334,9 +3348,80 @@ server <- function(input, output) {
     }
   }
   
-  resp_incidence_age       <- add_strata_suppression(resp_incidence_age,       "age_grp")
-  resp_incidence_municipio <- add_strata_suppression(resp_incidence_municipio, "municipio_recent")
-  resp_incidence_sex       <- add_strata_suppression(resp_incidence_sex,       "sex")
+  age_group_map <- c(
+    "0-4"   = "0-4",
+    "5-24"  = "5-24",
+    "25-49" = "25-49",
+    "50-64" = "50-64",
+    "65+"   = "65+"
+  )
+  
+  casa_count_cols <- c("tested", "inf_a_pos", "inf_b_pos", "sars_cov2_pos", "vsr_pos",
+                       "pcr_pos", "igm_pos", "ns1_pos", "total_tested_deng")
+  
+  build_age_monthly <- function(df, threshold = casa_threshold) {
+    has_surv <- "surveilled" %in% names(df)
+    
+    df <- df %>%
+      mutate(week_start = as.Date(week_start),
+             age_grp    = unname(age_group_map[as.character(age_grp)]),
+             .w         = if (has_surv) as.numeric(surveilled) else 1) %>%
+      filter(!is.na(age_grp))
+    
+    inc_cols <- grep("_inc$", names(df), value = TRUE)
+    
+    wmean <- function(x, w) {
+      ok <- !is.na(x) & !is.na(w)
+      if (!any(ok)) return(NA_real_)
+      if (sum(w[ok]) > 0) sum(x[ok] * w[ok]) / sum(w[ok]) else mean(x[ok])
+    }
+    
+    weekly <- df %>%
+      group_by(age_grp, week_start) %>%
+      summarise(
+        across(all_of(inc_cols), ~ wmean(as.numeric(.x), .w)),
+        across(any_of(casa_count_cols), ~ sum(as.numeric(.x), na.rm = TRUE)),
+        surveilled = if (has_surv) sum(.w, na.rm = TRUE) else NA_real_,
+        .groups = "drop"
+      )
+    
+    monthly <- weekly %>%
+      mutate(month = floor_date(week_start, "month")) %>%
+      group_by(age_grp, month) %>%
+      summarise(
+        across(all_of(inc_cols), ~ mean(.x, na.rm = TRUE)),
+        across(any_of(casa_count_cols), ~ sum(.x, na.rm = TRUE)),
+        surveilled = mean(surveilled, na.rm = TRUE),
+        .groups = "drop"
+      ) %>%
+      mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA_real_, .x)))
+    
+    if ("tested" %in% names(monthly)) {
+      monthly <- monthly %>% mutate(small_month = is.na(tested) | tested < threshold)
+    } else {
+      casa_m <- vigicasa_inc %>%
+        mutate(month = floor_date(as.Date(week_start), "month")) %>%
+        group_by(month) %>%
+        summarise(tested_all = sum(as.numeric(tested), na.rm = TRUE), .groups = "drop")
+      monthly <- monthly %>%
+        left_join(casa_m, by = "month") %>%
+        mutate(small_month = is.na(tested_all) | tested_all < threshold) %>%
+        select(-tested_all)
+    }
+    
+    monthly %>%
+      group_by(month) %>%
+      mutate(small_month = any(small_month)) %>%
+      ungroup()
+  }
+  
+  resp_incidence_age_monthly <- build_age_monthly(resp_incidence_age)
+  
+  resp_incidence_municipio <- resp_incidence_municipio %>%
+    filter(!is.na(municipio_recent)) %>%
+    add_strata_suppression("municipio_recent")
+  
+  resp_incidence_sex <- add_strata_suppression(resp_incidence_sex, "sex")
   
   filtered_tab5b <- reactive({
     vigicasa_inc %>%
@@ -3447,6 +3532,14 @@ server <- function(input, output) {
       2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period
       before the surveillance form was in use."
     }  }
+  
+  casa_footnote_monthly <- function(es) {
+    if (isTRUE(es)) {
+      "Notas:<br>1. Los datos por grupo de edad se presentan por mes: la incidencia es el promedio de la incidencia semanal del mes y los conteos son totales mensuales.<br>2. Se suprimen los meses en que algún grupo de edad tiene menos de 5 personas muestreadas."
+    } else {
+      "Notes:<br>1. Age-group data are shown by month: incidence is the average weekly incidence within the month, and counts are monthly totals.<br>2. Months in which any age group has fewer than 5 people tested are suppressed."
+    }
+  }
   
   output$incidence_plot_tab5b <- renderPlotly({
     es       <- input$language_tab5b == "es"
@@ -3583,27 +3676,24 @@ server <- function(input, output) {
   )
   
   output$age_incidence_plot_tab5b <- renderPlotly({
-    es       <- input$language_tab5b == "es"
-    p_key    <- input$pathogen_tab5b
-    label    <- pathogen_label(p_key, es)
-    col_roll <- pathogen_inc_roll_col(p_key)
-    col_raw  <- pathogen_inc_col(p_key)       
+    es      <- input$language_tab5b == "es"
+    p_key   <- input$pathogen_tab5b
+    label   <- pathogen_label(p_key, es)
+    col_raw <- pathogen_inc_col(p_key)
     
-    if (is.null(col_roll) || is.null(col_raw) ||
-        !(col_roll %in% names(resp_incidence_age)) || !(col_raw %in% names(resp_incidence_age))) {
+    if (is.null(col_raw) || !(col_raw %in% names(resp_incidence_age_monthly))) {
       return(plotly_empty() %>%
                layout(title = if (es) paste(label, "- datos por edad aún no disponibles") else paste(label, "- age-stratified data not yet available")))
     }
     
-    d <- resp_incidence_age %>%
+    d <- resp_incidence_age_monthly %>%
       filter(
-        week_start >= as.Date(input$date_range_tab5b[1]),
-        week_start <= as.Date(input$date_range_tab5b[2])
+        month >= floor_date(as.Date(input$date_range_tab5b[1]), "month"),
+        month <= as.Date(input$date_range_tab5b[2])
       ) %>%
       mutate(
-        inc_roll       = .data[[col_roll]],
-        inc_raw        = .data[[col_raw]],
-        week_start_chr = as.character(week_start)
+        inc_month = .data[[col_raw]],
+        month_chr = format(month, "%m/%Y")
       )
     
     if (nrow(d) == 0) {
@@ -3614,61 +3704,53 @@ server <- function(input, output) {
     d$pos_n    <- casa_pos_count(d, p_key)
     d$tested_n <- casa_tested_count(d, p_key)
     
-    age_levels <- c("0-4", "5-24", "25-49", "50-64", "65+")
+    age_levels    <- unique(unname(age_group_map))
+    extra_palette <- c("#E41A1C", "#377EB8", "#4DAF4A", "#FF7F00", "#984EA3", "#A65628")
     
     p <- plot_ly()
     
-    for (ag in age_levels) {
+    for (i in seq_along(age_levels)) {
+      ag    <- age_levels[i]
       d_ag  <- dplyr::filter(d, age_grp == ag)
-      color <- age_colors[[ag]]
+      color <- if (ag %in% names(age_colors)) age_colors[[ag]] else extra_palette[(i - 1) %% length(extra_palette) + 1]
       
       if (nrow(d_ag) == 0) next
       
       d_ag <- d_ag %>%
-        dplyr::mutate(hover_text = paste0(
-          "<b>", label, " | ", ag, " — ",
-          if (es) "promedio móvil" else "rolling avg", "</b><br>",
-          if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
-          if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ",
-          round(inc_roll, 2), "<br>",
+        mutate(hover_text = paste0(
+          "<b>", label, " | ", ag, " — ", if (es) "mensual" else "monthly", "</b><br>",
+          if (es) "Mes: " else "Month: ", month_chr, "<br>",
+          if (es) "Incidencia (por 1,000, promedio semanal): " else "Incidence (per 1,000, weekly avg): ",
+          round(inc_month, 2), "<br>",
           casa_count_lines(pos_n, tested_n, es),
-          if (es) "Vigilados: " else "Surveilled: ", surveilled
+          if (es) "Vigilados (promedio semanal): " else "Surveilled (weekly avg): ", round(surveilled)
         )) %>%
-        dplyr::mutate(hover_text = if_else(suppress_hover,
-                                           gihsn_suppressed_hover(paste0(label, " | ", ag),
-                                                                  week_start_chr, es),
-                                           hover_text))
+        mutate(hover_text = if_else(small_month,
+                                    suppressed_hover_month(paste0(label, " | ", ag), month_chr, es),
+                                    hover_text))
       
-      # Rolling avg — solid line
       p <- p %>%
         add_trace(
           data        = d_ag,
-          x           = ~week_start,
-          y           = ~inc_roll,
+          x           = ~month,
+          y           = ~inc_month,
           type        = "scatter",
           mode        = "lines+markers",
           name        = ag,
           legendgroup = ag,
           line        = list(color = color, width = 2, dash = "solid"),
-          marker      = list(color = color, size = 4),
+          marker      = list(color = color, size = 6),
           text        = ~hover_text,
           hoverinfo   = "text"
         )
     }
     
     p %>% layout(
-      xaxis = list(
-        title      = if (es) "Semana" else "Week",
-        type       = "date",
-        tickformat = "%b %Y",
-        dtick      = "M1",
-        tickangle  = -45,
-        tickfont   = list(size = 10)
-      ),
+      xaxis         = month_xaxis(es),
       yaxis         = list(title = if (es) "Casos por 1,000 personas" else "Cases per 1,000 people"),
       annotations   = list(
         list(
-          text      = casa_footnote(es),
+          text      = casa_footnote_monthly(es),
           x         = 0,
           y         = -0.6,
           xref      = "paper",
@@ -3728,7 +3810,7 @@ server <- function(input, output) {
     
     for (mun in municipio_levels) {
       d_mun     <- filter(d, municipio_recent == mun)
-      color     <- municipio_palette[[mun]]
+      color     <- municipio_palette[[as.character(mun)]]
       mun_label <- municipio_label(mun)
       
       if (nrow(d_mun) == 0) next
@@ -3755,7 +3837,7 @@ server <- function(input, output) {
           type        = "scatter",
           mode        = "lines+markers",
           name        = mun_label,
-          legendgroup = mun,
+          legendgroup = as.character(mun),
           line        = list(color = color, width = 2, dash = "solid"),
           marker      = list(color = color, size = 4),
           text        = ~hover_text,
@@ -3913,6 +3995,7 @@ server <- function(input, output) {
       paper_bgcolor = "white"
     )
   })
+  
   # --------------------------------------------------------------------------
   #                             VIGIFINCA
   # --------------------------------------------------------------------------

@@ -13,7 +13,7 @@ uri <- "https://redcap.ucdenver.edu/api/"
 vigicasa <- 
   REDCapR::redcap_read(
     redcap_uri  = uri, 
-    token = vigicasa_token
+    token = "vigicasa_token"
   )$data
 
 # Processing -----------------------------------------------------------------
@@ -210,8 +210,8 @@ write.csv(resp_weekly_coinf, "docs/vigicasa_resp_weekly_coinf.csv")
 ####Create demographic-grouped incidence calculations
 
 ### Age group breaks and labels
-age_breaks  <- c(0, 5, 25, 50, 65, Inf)
-age_labels  <- c("0-4", "5-24", "25-49", "50-64", "65+")
+age_breaks  <- c(0, 5, 25,  Inf)
+age_labels  <- c("0-4", "5-24", "25+")
 
 ### calculate surveilled denominator - 
 ###we don't have estimates for this before form is used so data only available beginning in 2026
@@ -434,18 +434,19 @@ surv_muni_week <- realizada1 %>%
 #### Tested & positive counts by week and municipio
 
 vigicasa2 <- left_join(vigicasa, municipios)
+vigicasa3 <- left_join(resp_results, municipios)
 
 
-resp_weekly_muni <- vigicasa2 %>%
+resp_weekly_muni <- vigicasa3 %>% 
   group_by( week_start, municipio_recent) %>%
   summarise(
-    total_tested    = n_distinct(record_id),
-    sars_cov2_pos   = sum(virus_detectado___4 == 1, na.rm = TRUE),
-    inf_a_pos       = sum(virus_detectado___2 == 1, na.rm = TRUE),
-    inf_b_pos       = sum(virus_detectado___3 == 1, na.rm = TRUE),
-    vsr_pos         = sum(virus_detectado___5 == 1, na.rm = TRUE),
-    inf_a_h1n1      = sum(subtipo_infa == "H1N1",   na.rm = TRUE),
-    inf_a_h3n2      = sum(subtipo_infa == "H3N2",   na.rm = TRUE),
+    total_tested    = sum(total_tested),
+    sars_cov2_pos   = sum(sars_cov2_pos),
+    inf_a_pos       = sum(inf_a_pos),
+    inf_b_pos       = sum(inf_b_pos),
+    vsr_pos         = sum(vsr_pos),
+    inf_a_h1n1      = sum(inf_a_h1n1),
+    inf_a_h3n2      = sum(inf_a_h3n2),
     .groups = "drop"
   )
 
@@ -608,9 +609,6 @@ write.csv(resp_incidence_w, "docs/vigicasa_resp_weekly.csv")
 
 ##### Dengue results by age group #####
 ###use same age breaks as respiratory
-
-
-
 deng_results_age <- vigicasa_deng %>%
   mutate(
     week_start = floor_date(fech_tom, unit = "week", week_start = 7),
@@ -622,7 +620,7 @@ deng_results_age <- vigicasa_deng %>%
   group_by(record_id, week_start, age_grp, fech_tom) %>%
   summarize(
     total_tested       = n_distinct(record_id),
-    deng_pos = sum(deng_pos),
+    deng_pos           = sum(deng_pos),
     ns1_pos            = n_distinct(record_id[p_ns1 == 1], na.rm = TRUE),
     ns1_neg            = n_distinct(record_id[p_ns1 == 2], na.rm = TRUE),
     igg_pos            = n_distinct(record_id[p_igg == 1], na.rm = TRUE),
@@ -653,7 +651,7 @@ deng_results_sex <- vigicasa_deng %>%
   group_by(record_id, week_start, sex, fech_tom) %>%
   summarize(
     total_tested       = n_distinct(record_id),
-    deng_pos = sum(deng_pos),
+    deng_pos           = sum(deng_pos),
     ns1_pos            = n_distinct(record_id[p_ns1 == 1], na.rm = TRUE),
     ns1_neg            = n_distinct(record_id[p_ns1 == 2], na.rm = TRUE),
     igg_pos            = n_distinct(record_id[p_igg == 1], na.rm = TRUE),
@@ -673,133 +671,6 @@ deng_results_sex <- vigicasa_deng %>%
     concl_dengue_grave = n_distinct(record_id[tip_dengue == 3], na.rm = TRUE),
     .groups = "drop"
   )
-
-deng_results_age_weekly <- deng_results_age %>%
-  group_by( week_start, age_grp) %>%
-  summarise(
-    total_tested_deng  = sum(total_tested),
-    deng_pos           = sum(deng_pos),
-    ns1_pos            = sum(ns1_pos),
-    ns1_neg            = sum(ns1_neg),
-    igg_pos            = sum(igg_pos),
-    igg_neg            = sum(igg_neg),
-    igm_pos            = sum(igm_pos),
-    igm_neg            = sum(igm_neg),
-    pcr_pos            = sum(pcr_pos),
-    pcr_neg            = sum(pcr_neg),
-    serot_dengue_1_pos = sum(serot_dengue_1_pos),
-    serot_dengue_2_pos = sum(serot_dengue_2_pos),
-    serot_dengue_3_pos = sum(serot_dengue_3_pos),
-    serot_dengue_4_pos = sum(serot_dengue_4_pos),
-    concl_dengue       = sum(concl_dengue),
-    concl_dengue_sin   = sum(concl_dengue_sin),
-    concl_dengue_con   = sum(concl_dengue_con),
-    concl_dengue_grave = sum(concl_dengue_grave),
-    .groups = "drop"
-  ) %>%
-  complete(
-    nesting( week_start), age_grp,
-    fill = list(
-      total_tested_deng = 0, deng_pos = 0, ns1_pos = 0, ns1_neg = 0, igg_pos = 0, igg_neg = 0,
-      igm_pos = 0, igm_neg = 0, pcr_pos = 0, pcr_neg = 0,
-      serot_dengue_1_pos = 0, serot_dengue_2_pos = 0,
-      serot_dengue_3_pos = 0, serot_dengue_4_pos = 0,
-      concl_dengue = 0, concl_dengue_sin = 0, concl_dengue_con = 0, concl_dengue_grave = 0
-    )
-  )
-
-
-
-deng_results_sex_weekly <- deng_results_sex %>%
-  group_by( week_start, sex) %>%
-  summarise(
-    total_tested_deng  = sum(total_tested),
-    deng_pos           = sum(deng_pos),
-    ns1_pos            = sum(ns1_pos),
-    ns1_neg            = sum(ns1_neg),
-    igg_pos            = sum(igg_pos),
-    igg_neg            = sum(igg_neg),
-    igm_pos            = sum(igm_pos),
-    igm_neg            = sum(igm_neg),
-    pcr_pos            = sum(pcr_pos),
-    pcr_neg            = sum(pcr_neg),
-    serot_dengue_1_pos = sum(serot_dengue_1_pos),
-    serot_dengue_2_pos = sum(serot_dengue_2_pos),
-    serot_dengue_3_pos = sum(serot_dengue_3_pos),
-    serot_dengue_4_pos = sum(serot_dengue_4_pos),
-    concl_dengue       = sum(concl_dengue),
-    concl_dengue_sin   = sum(concl_dengue_sin),
-    concl_dengue_con   = sum(concl_dengue_con),
-    concl_dengue_grave = sum(concl_dengue_grave),
-    .groups = "drop"
-  ) %>%
-  complete(
-    nesting(week_start), sex,
-    fill = list(
-      total_tested_deng = 0, deng_pos = 0, ns1_pos = 0, ns1_neg = 0, igg_pos = 0, igg_neg = 0,
-      igm_pos = 0, igm_neg = 0, pcr_pos = 0, pcr_neg = 0,
-      serot_dengue_1_pos = 0, serot_dengue_2_pos = 0,
-      serot_dengue_3_pos = 0, serot_dengue_4_pos = 0,
-      concl_dengue = 0, concl_dengue_sin = 0, concl_dengue_con = 0, concl_dengue_grave = 0
-    )
-  )
-# join to age-group surveillance denominator (surv_age_week already built above)
-deng_incidence_age <- deng_results_age_weekly %>%
-  left_join(surv_age_week,      by = c("week_start", "age_grp")) %>%
-  mutate(
-    ali_inc  = 1000 * total_tested_deng / surveilled,
-    deng_inc = 1000 * deng_pos     / surveilled
-  ) %>%
-  arrange(age_grp, week_start) %>%
-  group_by(age_grp) %>%
-  mutate(
-    surveilled_roll  = rollsum(surveilled,  k = 3, fill = NA),
-    tested_deng_roll = rollsum(total_tested_deng, k = 3, fill = NA),
-    deng_roll        = rollsum(deng_pos,     k = 3, fill = NA),
-    ali_inc_roll     = 1000 * tested_deng_roll / surveilled_roll,
-    deng_inc_roll    = 1000 * deng_roll        / surveilled_roll
-  ) %>%
-  ungroup() %>%
-  rename(surveilled_deng = surveilled)%>%
-  mutate(ali = total_tested_deng)
-
-deng_incidence_sex <- deng_results_sex_weekly %>%
-  left_join(surv_sex_week,      by = c("week_start", "sex")) %>%
-  mutate(
-    ali_inc  = 1000 * total_tested_deng / surveilled,
-    deng_inc = 1000 * deng_pos     / surveilled
-  ) %>%
-  arrange(sex, week_start) %>%
-  group_by(sex) %>%
-  mutate(
-    surveilled_roll  = rollsum(surveilled,  k = 3, fill = NA),
-    tested_deng_roll = rollsum(total_tested_deng, k = 3, fill = NA),
-    deng_roll        = rollsum(deng_pos,     k = 3, fill = NA),
-    ali_inc_roll     = 1000 * tested_deng_roll / surveilled_roll,
-    deng_inc_roll    = 1000 * deng_roll        / surveilled_roll
-  ) %>%
-  ungroup() %>%
-  rename(surveilled_deng = surveilled)%>%
-  mutate(ali = total_tested_deng)
-# merge into resp_incidence_age
-resp_incidence_age <- resp_incidence_age %>%
-  left_join(
-    deng_incidence_age %>%
-      dplyr::select(week_start, age_grp, total_tested_deng, pcr_pos, igm_pos, ns1_pos,
-                    ali, ali_inc, ali_inc_roll, deng_roll, deng_inc, deng_inc_roll),
-    by = c("week_start", "age_grp")
-  )
-
-deng_incidence_sex$sex <-  ifelse(deng_incidence_sex$sex == 1, "Male", "Female")
-
-resp_incidence_sex <- resp_incidence_sex %>%
-  left_join(
-    deng_incidence_sex %>%
-      dplyr::select(week_start, sex, total_tested_deng, pcr_pos, igm_pos, ns1_pos,
-                    ali, ali_inc, ali_inc_roll, deng_roll, deng_inc, deng_inc_roll),
-    by = c("week_start", "sex")
-  )
-write.csv(resp_incidence_sex, "docs/vigicasa_resp_incidence_sex.csv")
 
 resp_incidence_age <- resp_incidence_age %>%
   select(
@@ -812,17 +683,11 @@ resp_incidence_age <- resp_incidence_age %>%
     scv2_inc,    scv2_inc_roll,
     rsv_inc,     rsv_inc_roll,
     h1n1_inc,    h1n1_inc_roll,
-    h3n2_inc,    h3n2_inc_roll,
-    total_tested_deng, pcr_pos, igm_pos, ns1_pos, ali,
-    ali_inc, ali_inc_roll, deng_roll, deng_inc, deng_inc_roll
+    h3n2_inc,    h3n2_inc_roll
   )
-
-write.csv(resp_incidence_age, "docs/vigicasa_resp_incidence_age.csv")
 
 
 ##### Dengue results by municipio #####
-
-
 
 deng_results_muni <- vigicasa2 %>%
   filter(!is.na(fech_tom)) %>%
@@ -833,6 +698,7 @@ deng_results_muni <- vigicasa2 %>%
   group_by(record_id, year, week_start, municipio_recent, fech_tom) %>%
   summarize(
     total_tested       = n_distinct(record_id),
+    deng_pos           = n_distinct(record_id[p_ns1 == 1 | p_pcr == 1 | p_igm == 1], na.rm = TRUE),
     ns1_pos            = n_distinct(record_id[p_ns1 == 1], na.rm = TRUE),
     ns1_neg            = n_distinct(record_id[p_ns1 == 2], na.rm = TRUE),
     igg_pos            = n_distinct(record_id[p_igg == 1], na.rm = TRUE),
@@ -853,68 +719,152 @@ deng_results_muni <- vigicasa2 %>%
     .groups = "drop"
   )
 
-deng_results_muni_weekly <- deng_results_muni %>%
-  group_by(year, week_start, municipio_recent) %>%
+resp_incidence_muni$municipio_recent <- ifelse(resp_incidence_muni$municipio_recent == 1, "Coatepeque", 
+                                               ifelse(resp_incidence_muni$municipio_recent == 2, "La Blanca",
+                                                      ifelse(resp_incidence_muni$municipio_recent == 3, "Caballo Blanco - (Valle Lirio)", "Otro")))
+
+
+##### Monthly dengue by age group (by date tested) #####
+
+surv_age_month <- surv_age_week %>%
+  filter(week_start >= as.Date("2026-01-11"), !is.na(age_grp)) %>%
+  uncount(7, .id = "day") %>%
+  mutate(
+    date  = week_start + day - 1,
+    month = floor_date(date, "month")
+  ) %>%
+  group_by(month, age_grp) %>%
   summarise(
-    total_tested_deng  = sum(total_tested),
-    ns1_pos            = sum(ns1_pos),
-    ns1_neg            = sum(ns1_neg),
-    igg_pos            = sum(igg_pos),
-    igg_neg            = sum(igg_neg),
-    igm_pos            = sum(igm_pos),
-    igm_neg            = sum(igm_neg),
-    pcr_pos            = sum(pcr_pos),
-    pcr_neg            = sum(pcr_neg),
-    serot_dengue_1_pos = sum(serot_dengue_1_pos),
-    serot_dengue_2_pos = sum(serot_dengue_2_pos),
-    serot_dengue_3_pos = sum(serot_dengue_3_pos),
-    serot_dengue_4_pos = sum(serot_dengue_4_pos),
-    concl_dengue       = sum(concl_dengue),
-    concl_dengue_sin   = sum(concl_dengue_sin),
-    concl_dengue_con   = sum(concl_dengue_con),
-    concl_dengue_grave = sum(concl_dengue_grave),
+    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
+    surveilled_avg = person_weeks / (n_distinct(date) / 7),
     .groups = "drop"
   )
 
-deng_incidence_muni <- deng_results_muni_weekly %>%
-  left_join(surv_muni_week,       by = c("week_start", "municipio_recent")) %>%
-  mutate(
-    ali_inc  = 1000 * total_tested_deng / surveilled,
-    deng_inc = 1000 * igm_pos     / surveilled
+deng_monthly_age <- deng_results_age %>%
+  filter(fech_tom >= as.Date("2026-01-11"), !is.na(age_grp)) %>%
+  mutate(month = floor_date(fech_tom, "month")) %>%
+  group_by(month, age_grp) %>%
+  summarise(
+    total_tested_deng = sum(total_tested, na.rm = TRUE),
+    deng_pos          = sum(deng_pos,     na.rm = TRUE),
+    igm_pos           = sum(igm_pos,      na.rm = TRUE),
+    pcr_pos           = sum(pcr_pos,      na.rm = TRUE),
+    ns1_pos           = sum(ns1_pos,      na.rm = TRUE),
+    .groups = "drop"
   ) %>%
-  arrange(municipio_recent, week_start) %>%
-  group_by(municipio_recent) %>%
+  complete(month, age_grp,
+           fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
+  left_join(surv_age_month, by = c("month", "age_grp")) %>%
   mutate(
-    surveilled_roll  = roll3(surveilled),
-    tested_deng_roll = roll3(total_tested_deng),
-    deng_roll        = roll3(igm_pos),
-    ali_inc_roll     = 1000 * tested_deng_roll / surveilled_roll,
-    deng_inc_roll    = 1000 * deng_roll        / surveilled_roll
-  ) %>%
-  ungroup() %>%
-  rename(surveilled_deng = surveilled)%>%
-  mutate(ali = total_tested_deng)
+    ali_inc_month  = 1000 * total_tested_deng / person_weeks,
+    deng_inc_month = 1000 * deng_pos          / person_weeks
+  )
 
 
-resp_incidence_muni <- resp_incidence_muni %>%
-  left_join(
-    deng_incidence_muni %>%
-      dplyr::select(week_start, municipio_recent, total_tested_deng, pcr_pos, igm_pos, ns1_pos,
-                    ali, ali_inc, ali_inc_roll, deng_roll, deng_inc, deng_inc_roll),
-    by = c("week_start", "municipio_recent")
-  ) %>%
+##### Monthly dengue by sex (by date tested) #####
+
+surv_sex_month <- surv_sex_week %>%
+  filter(week_start >= as.Date("2026-01-11"), !is.na(sex)) %>%
+  uncount(7, .id = "day") %>%
   mutate(
-    across(
-      c(total_tested_deng, pcr_pos, igm_pos, ns1_pos, ali, deng_roll, ali_inc, ali_inc_roll, deng_inc, deng_inc_roll),
-      ~ replace_na(.x, 0)
+    date  = week_start + day - 1,
+    month = floor_date(date, "month")
+  ) %>%
+  group_by(month, sex) %>%
+  summarise(
+    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
+    surveilled_avg = person_weeks / (n_distinct(date) / 7),
+    .groups = "drop"
+  )
+
+deng_monthly_sex <- deng_results_sex %>%
+  filter(fech_tom >= as.Date("2026-01-11"), !is.na(sex)) %>%
+  mutate(month = floor_date(fech_tom, "month")) %>%
+  group_by(month, sex) %>%
+  summarise(
+    total_tested_deng = sum(total_tested, na.rm = TRUE),
+    deng_pos          = sum(deng_pos,     na.rm = TRUE),
+    igm_pos           = sum(igm_pos,      na.rm = TRUE),
+    pcr_pos           = sum(pcr_pos,      na.rm = TRUE),
+    ns1_pos           = sum(ns1_pos,      na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  complete(month, sex,
+           fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
+  left_join(surv_sex_month, by = c("month", "sex")) %>%
+  mutate(
+    ali_inc_month  = 1000 * total_tested_deng / person_weeks,
+    deng_inc_month = 1000 * deng_pos          / person_weeks,
+    sex            = ifelse(sex == 1, "Male", "Female")
+  )
+
+
+##### Monthly dengue by municipio (by date tested) #####
+
+surv_muni_month <- surv_muni_week %>%
+  filter(week_start >= as.Date("2026-01-11"), !is.na(municipio_recent)) %>%
+  uncount(7, .id = "day") %>%
+  mutate(
+    date  = week_start + day - 1,
+    month = floor_date(date, "month")
+  ) %>%
+  group_by(month, municipio_recent) %>%
+  summarise(
+    person_weeks   = sum(surveilled, na.rm = TRUE) / 7,
+    surveilled_avg = person_weeks / (n_distinct(date) / 7),
+    .groups = "drop"
+  )
+
+deng_monthly_muni <- deng_results_muni %>%
+  filter(fech_tom >= as.Date("2026-01-11"), !is.na(municipio_recent)) %>%
+  mutate(month = floor_date(fech_tom, "month")) %>%
+  group_by(month, municipio_recent) %>%
+  summarise(
+    total_tested_deng = sum(total_tested, na.rm = TRUE),
+    deng_pos          = sum(deng_pos,     na.rm = TRUE),
+    igm_pos           = sum(igm_pos,      na.rm = TRUE),
+    pcr_pos           = sum(pcr_pos,      na.rm = TRUE),
+    ns1_pos           = sum(ns1_pos,      na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  complete(month, municipio_recent,
+           fill = list(total_tested_deng = 0, deng_pos = 0, igm_pos = 0, pcr_pos = 0, ns1_pos = 0)) %>%
+  left_join(surv_muni_month, by = c("month", "municipio_recent")) %>%
+  mutate(
+    ali_inc_month    = 1000 * total_tested_deng / person_weeks,
+    deng_inc_month   = 1000 * deng_pos          / person_weeks,
+    municipio_recent = case_when(
+      municipio_recent == 1 ~ "Coatepeque",
+      municipio_recent == 2 ~ "La Blanca",
+      municipio_recent == 3 ~ "Caballo Blanco - (Valle Lirio)",
+      TRUE                  ~ "Otro"
     )
   )
 
-resp_incidence_muni$municipio_recent <- ifelse(resp_incidence_muni$municipio_recent == 1, "Coatepeque", 
-                                   ifelse(resp_incidence_muni$municipio_recent == 2, "La Blanca",
-                                          ifelse(resp_incidence_muni$municipio_recent == 3, "Caballo Blanco - (Valle Lirio)", "Otro")))
 
-write.csv(resp_incidence_muni, "docs/resp_incidence_muni.csv")
+##### Combine weekly resp + monthly dengue into the same outputs #####
+resp_incidence_age <- bind_rows(
+  resp_incidence_age %>% mutate(period = "week",  month = as.Date(NA)),
+  deng_monthly_age   %>% mutate(period = "month", week_start = as.Date(NA))
+) %>%
+  relocate(period, month, .after = week_start)
+
+resp_incidence_sex <- bind_rows(
+  resp_incidence_sex %>% mutate(period = "week",  month = as.Date(NA)),
+  deng_monthly_sex   %>% mutate(period = "month", week_start = as.Date(NA))
+) %>%
+  relocate(period, month, .after = week_start)
+
+resp_incidence_muni <- bind_rows(
+  resp_incidence_muni %>% mutate(period = "week",  month = as.Date(NA)),
+  deng_monthly_muni   %>% mutate(period = "month", week_start = as.Date(NA))
+) %>%
+  relocate(period, month, .after = week_start)
+
+write.csv(resp_incidence_age,  "docs/vigicasa_resp_incidence_age.csv", na = "")
+write.csv(resp_incidence_sex,  "docs/vigicasa_resp_incidence_sex.csv", na = "")
+write.csv(resp_incidence_muni, "docs/resp_incidence_muni.csv",         na = "")
+
 
 
 symptom_vars <- c(
@@ -973,7 +923,6 @@ symptom_incidence <- symptom_incidence %>%
   mutate(across(all_of(symptom_vars), ~ 1000 * .x / surveilled, .names = "{.col}_inc"))
 
 ###roll sums and roll incidence
-
 symptom_incidence <- symptom_incidence %>%
   arrange(week_start) %>%
   mutate(
