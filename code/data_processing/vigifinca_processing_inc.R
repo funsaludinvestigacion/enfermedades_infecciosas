@@ -427,12 +427,15 @@ vigifinca <- vigifinca %>%
           vomito_sangre_d = sign_sintom___25, 
           manifestaciones_neurologicas_d = sign_sintom___26)
 
+#define ILI 
+vigifinca$ili <-ifelse(vigifinca$fiebre_38 == 1 & (vigifinca$tos_p == 1 |vigifinca$odinofagia == 1),1,0 )
+
 symptom_vars_r <- c(
   "fiebre_38", "ante_fiebre", "tos_p", "malestar", "dolor_decabeza",
   "dolor_muscular_articulaciones", "odinofagia", "rinorrea", "conjuntivitis",
   "adenopatia", "disnea", "p_gusto", "perdida_olfato", "nausea_vomitos",
   "diarrea_r", "alt_conciencia", "estridor", "tiraje", "aleteo_nasal",
-  "vomitos_diarrea")
+  "vomitos_diarrea", "ili")
 
 symptom_vars_d <- c(
   "anorexia_d", "dolor_articular_d", "articulares_hinchados_d",

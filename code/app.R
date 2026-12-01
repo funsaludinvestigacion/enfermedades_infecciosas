@@ -49,7 +49,7 @@ de Coatepeque y el Hospital de Chimaltenango. Forman parte de esta vigilancia lo
 Sars-CoV-2, Influenza A/B y VSR y se secuencia los resultados positivos. Todos los datos son compartidos con la red mundial para mejorar capacidad de vigilancia, la decisiones 
 vacunales de Influenza anual y respuesta a viruses respiratorios."
 Info_GIHSN_eng <- "We are a site that is part of the Global Influenza Surveillance Network (<a href='https://gihsn.org' target='_blank'>GIHSN</a>). At the National Hospital of Coatepeque and the Hospital of Chimaltenango, 
-patients who experience symptoms of fever and/or cough are part of this surveillance. They are tested for Sars-CoV-2, Influenza A/B, and VSR, and the positive results are sequenced. All data is shared with the global network to 
+patients who experience symptoms of fever and/or cough are part of this surveillance. They are tested for Sars-CoV-2, Influenza A/B, and RSV, and the positive results are sequenced. All data is shared with the global network to 
 improve surveillance capacity, annual influenza vaccination decisions, and response to respiratory viruses."
 
 gihsn_note <- "**Participantes analizados:** todos los pacientes que cumplieron la definición de caso de infección respiratoria aguda (ARI; ver definiciones al final de la página).
@@ -877,7 +877,7 @@ ui <- fluidPage(
     # Define the three tabs
     tabPanel("Introducción", ui_tab_summary()),
     tabPanel("Estudio Biofire", ui_tab3()),
-    tabPanel("Vigilancia GIHSN", ui_tab4()),
+    tabPanel("GIHSN", ui_tab4()),
     tabPanel("GIHSN Pathogen Deep Dive", ui_tab4b()),
     tabPanel("VIGICASA", ui_tab5()),
     tabPanel("VIGICASA Pathogen Deep Dive", ui_tab5b()),
@@ -914,7 +914,7 @@ server <- function(input, output) {
         img(src = "photos/map_image.png", width = "100%"),
         br(),
         br(),
-        p("El sitio ha realizado investigaciones durante más de 10 años, centrándose en las enfermedades infecciosas de alta carga regional, específicamente en la vigilancia de enfermedades respiratorias y febriles, en trabajadores agrícolas, hogares de la comunidad y personas hospitalizadas en los centros asistenciales locales. Trabajamos con un laboratorio catalogado nivel 4, que funciona principalmente con energía solar, cuenta con las pruebas diagnósticas básicas, capacidad de hacer PCR en tiempo real, serología y secuenciación, así como una variedad de otras pruebas de investigación."),
+        p("El sitio ha realizado investigaciones durante más de 10 años, centrándose en las enfermedades infecciosas de alta carga regional, específicamente en la vigilancia de enfermedades respiratorias y febriles, en trabajadores agrícolas, hogares de la comunidad y personas hospitalizadas en los centros asistenciales locales. Trabajamos con un laboratorio que funciona principalmente con energía solar, cuenta con las pruebas diagnósticas básicas, capacidad de hacer PCR en tiempo real, serología y secuenciación, así como una variedad de otras pruebas de investigación."),
         br(),
         img(src = "photos/staff_photo_guate.jpg", width = "100%"),
         br(),
@@ -4279,6 +4279,22 @@ server <- function(input, output) {
     }
   }
   
+  
+  finca_footnote_symptoms <- function(es) {
+    if (isTRUE(es)) {
+      paste0("Notas:<br>",
+             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
+             "más reciente (promedio móvil de 2 semanas).<br>",
+             "2. Los denominadores son estimados según el tamaño de la fuerza laboral estacional de las fincas.<br>",
+             "3. ILI (enfermedad tipo influenza): fiebre y tos y/o dolor de garganta.")
+    } else {
+      paste0("Notes:<br>",
+             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
+             "(2-week rolling average).<br>",
+             "2. Denominators are estimated based on seasonal farm workforce sizes.<br>",
+             "3. ILI (influenza-like illness): fever and cough and/or sore throat.")
+    }
+  }
   finca_threshold <- 5
   
   add_finca_suppression <- function(df, threshold = finca_threshold) {
@@ -4847,7 +4863,7 @@ server <- function(input, output) {
     "dolor_muscular_articulaciones", "odinofagia", "rinorrea", "conjuntivitis",
     "adenopatia", "disnea", "p_gusto", "perdida_olfato", "nausea_vomitos",
     "diarrea_r", "alt_conciencia", "estridor", "tiraje", "aleteo_nasal",
-    "vomitos_diarrea"
+    "vomitos_diarrea", "ili"
   )
   
   symptom_vars_d <- c(
@@ -4880,7 +4896,8 @@ server <- function(input, output) {
     "estridor"                      = "Estridor",
     "tiraje"                        = "Tiraje",
     "aleteo_nasal"                  = "Aleteo Nasal",
-    "vomitos_diarrea"               = "Vómitos/Diarrea"
+    "vomitos_diarrea"               = "Vómitos/Diarrea",
+    "ili"                           = "ILI"
   )
   
   symptom_label_map_r_en <- c(
@@ -4903,7 +4920,8 @@ server <- function(input, output) {
     "estridor"                      = "Stridor",
     "tiraje"                        = "Chest Indrawing",
     "aleteo_nasal"                  = "Nasal Flaring",
-    "vomitos_diarrea"               = "Vomiting/Diarrhea"
+    "vomitos_diarrea"               = "Vomiting/Diarrhea",
+    "ili"                           = "ILI"
   )
   
   symptom_label_map_d_es <- c(
@@ -4979,7 +4997,7 @@ server <- function(input, output) {
       "symptoms_tab_resp",
       if (es) "Síntomas Respiratorios (Promedio móvil de 3 semanas):" else "Respiratory Symptoms (3-week Rolling Average):",
       choices  = setNames(names(symptom_label_map_r), symptom_label_map_r),
-      selected = symptom_vars_r[1:5],
+      selected = c(symptom_vars_r[1:5], "ili"),
       multiple = TRUE
     )
   })
@@ -5086,7 +5104,7 @@ server <- function(input, output) {
         ),
         annotations = list(
           list(
-            text      = finca_footnote(es),
+           text      = finca_footnote_symptoms(es),
             x         = 0,
             y         = 0,
             xref      = "paper",
@@ -5101,7 +5119,7 @@ server <- function(input, output) {
         ),
         legend        = list(orientation = "h", x = 0, y = -0.30, xanchor = "left", yanchor = "top", font = list(size = 11)),
         hovermode     = "closest",
-        margin        = list(b = 260, t = 40, l = 60, r = 20),
+        margin        = list(b = 280, t = 40, l = 60, r = 20),
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
