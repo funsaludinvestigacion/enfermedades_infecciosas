@@ -52,11 +52,22 @@ Info_GIHSN_eng <- "We are a site that is part of the Global Influenza Surveillan
 patients who experience symptoms of fever and/or cough are part of this surveillance. They are tested for Sars-CoV-2, Influenza A/B, and VSR, and the positive results are sequenced. All data is shared with the global network to 
 improve surveillance capacity, annual influenza vaccination decisions, and response to respiratory viruses."
 
+gihsn_note <- "**Participantes analizados:** todos los pacientes que cumplieron la definición de caso de infección respiratoria aguda (ARI; ver definiciones al final de la página).
+
+**Denominadores estimados:** los cálculos de incidencia usan denominadores basados en la capacidad hospitalaria aproximada (Hospital de Chimaltenango = 232 camas, Hospital de Coatepeque = 152 camas).
+
+**Supresión de datos:** para proteger la confidencialidad, no se muestran los valores de las semanas con menos de 5 personas analizadas. Los promedios móviles que incluyen una semana suprimida se siguen graficando, pero sus valores exactos se suprimen."
+
+gihsn_note_eng <- "**Tested participants:** all patients who met the acute respiratory infection (ARI) case definition (see definitions at the bottom of the page).
+
+**Estimated denominators:** incidence calculations use denominators based on approximate hospital capacity (Hospital de Chimaltenango = 232 beds, Hospital de Coatepeque = 152 beds).
+
+**Data suppression:** to protect confidentiality, values for weeks with fewer than 5 people tested are not displayed. Rolling averages that include a suppressed week are still plotted, but their exact values are suppressed."
 
 gihsn_definitions <- "
 #### Definiciones
 
-Todos los pacientes que cumplen la definición de IRA tienen una muestra enviada para análisis y se incluyen en el conteo de 'total analizados'. El denominador de incidencia es la capacidad hospitalaria estimada del hospital u hospitales especificados en las notas correspondientes.
+Todos los pacientes que cumplen la definición de ARI tienen una muestra enviada para análisis y se incluyen en el conteo de 'total analizados'. El denominador de incidencia es la capacidad hospitalaria estimada del hospital u hospitales especificados en las notas correspondientes.
 
 **Infección respiratoria aguda (ARI):** La definición de caso inicial incluye ≥1 de los siguientes síntomas durante uno o más días de evolución:
 
@@ -86,9 +97,24 @@ All patients who meet the definition of ARI have a sample sent for testing and w
 - Wheezing
 - Labored, rapid, or shallow breathing"
 
+
 ##VIGICASA
-Header_VCasa <- "Vigilancia de enfermedades respiratorias y Dengue en casas del Trifinio"
-Header_VCasa_eng <- "Respiratory and Dengue Illness Surveillance in Trifinio Houses"
+Header_VCasa     <- "VigiCasa: Vigilancia de enfermedades respiratorias y dengue en casas del Trifinio"
+Header_VCasa_eng <- "VigiCasa: Respiratory and Dengue Illness Surveillance in Trifinio Houses"
+
+casa_note <- "**Participantes vigilados:** número de personas contactadas para la vigilancia de síntomas cada semana. Antes del 11 de enero de 2026 (inicio del formulario de vigilancia) se usa un estimado de 250.
+
+**Participantes muestreados:** número de personas que cumplieron los criterios de ARI o ALI (ver definiciones al final de la página).
+
+**Supresión de datos:** para proteger la confidencialidad, no se muestran los valores de las semanas (respiratorio) o meses (dengue y ALI) con menos de 5 personas muestreadas. Los promedios móviles que incluyen una semana suprimida se siguen graficando, pero sus valores exactos se suprimen. En los gráficos por municipio, sexo o grupo de edad, si algún grupo tiene menos de 5 personas muestreadas, se suprimen todos los grupos en ese período."
+
+casa_note_eng <- "**Surveilled participants:** number of people contacted for symptom surveillance each week. Before January 11, 2026 (when the surveillance form began), an estimate of 250 is used.
+
+**Tested participants:** number of people who met ARI or ALI criteria (see definitions at the bottom of the page).
+
+**Data suppression:** to protect confidentiality, values for weeks (respiratory) or months (dengue and ALI) with fewer than 5 people tested are not displayed. Rolling averages that include a suppressed week are still plotted, but their exact values are suppressed. In the municipality, sex, and age group graphs, if any group has fewer than 5 people tested, all groups are suppressed for that period."
+
+
 Info_VCasa <- "Estamos realizando vigilancia activa en hogares de las comunidades del Trifinio para detectar enfermedades respiratorias y enfermedades como dengue. Los miembros del hogar son evaluados dos veces por semana en busca de síntomas, y si se cumple una o ambas definiciones de caso, se toma una muestra nasal y/o una muestra de sangre, y se realizan pruebas de laboratorio."
 Info_VCasa_defs <- "
 #### Definiciones
@@ -144,7 +170,20 @@ Info_VCasa_defs_eng <- "
 ####VIGIFINCA
 Header_VFinca <- "Vigilancia de enfermedades respiratorias y dengue en fincas del sur centro de Guatemala."
 Header_VFinca_eng <- "Respiratory and Dengue Illness Surveillance in South-Central Guatemalan Farms"
-Info_VFinca <- "Estamos realizando vigilancia activa en hogares de las comunidades del Trifinio para detectar enfermedades respiratorias y enfermedades similares al dengue. Los miembros del hogar son evaluados dos veces por semana en busca de síntomas, y si se cumple una o ambas definiciones de caso, se toma una muestra nasal y/o una muestra de sangre, y se realizan pruebas de laboratorio."
+Info_VFinca <- "Estamos realizando vigilancia activa en trabajadores de fincas bananeras en la región del Trifinio y trabajadores de caña de azúcar en el centro de Guatemala. A los trabajadores que reportan síntomas que cumplen la(s) definición(es) de caso se les realizan pruebas de Influenza A/B, SARS-CoV-2 y VSR por hisopado nasal y/o de dengue por muestra de sangre."
+
+finca_note <- "**Participantes analizados:** número de trabajadores que cumplieron los criterios de ARI o ALI cada semana (respiratorio) o cada mes (dengue).
+
+**Denominadores estimados:** se basan en el tamaño estimado de la fuerza laboral estacional de las fincas.
+
+**Supresión de datos:** para proteger la confidencialidad, no se muestran los valores de las semanas (respiratorio) o meses (dengue) con menos de 5 personas muestreadas. Los promedios móviles que incluyen una semana suprimida se siguen graficando, pero sus valores exactos se suprimen. Si una finca tiene menos de 5 personas muestreadas, se suprimen ambas fincas en ese período; el total de ambos sitios solo se suprime si su propio conteo es menor de 5."
+
+finca_note_eng <- "**Tested participants:** number of workers who met ARI or ALI criteria each week (respiratory) or month (dengue).
+
+**Estimated denominators:** based on estimated seasonal farm workforce sizes.
+
+**Data suppression:** to protect confidentiality, values for weeks (respiratory) or months (dengue) with fewer than 5 people tested are not displayed. Rolling averages that include a suppressed week are still plotted, but their exact values are suppressed. If either farm has fewer than 5 people tested, both farms are suppressed for that period; the combined total is suppressed only when its own count is below 5."
+
 Info_VFinca_defs <- "
 #### Definiciones
 **Infección respiratoria aguda (ARI):** La definición de caso inicial incluye ≥1 de los siguientes síntomas durante uno o más días de evolución:
@@ -445,9 +484,10 @@ ui_tab4 <- function() {
     
      mainPanel(
           # Study info
-          h2(textOutput("header_gihsn_text"), style = "color: orange;"),
-          uiOutput("info_gihsn_text"),
-          br(), br(),
+           h2(textOutput("header_gihsn_text"), style = "color: orange;"),
+           uiOutput("info_gihsn_text"),
+           uiOutput("gihsn_note_tab4"),
+           br(),
           # Summary cards
           uiOutput("gihsn_cards_week"),
           fluidRow(
@@ -478,7 +518,7 @@ ui_tab4 <- function() {
     )
 }
 
-# Define UI for Tab 4 (GIHSN Pathogen Deep Dive)
+# Define UI for Tab 4b (GIHSN Pathogen Deep Dive)
 ui_tab4b <- function() {
   fluidPage(
     titlePanel(""),
@@ -506,6 +546,7 @@ ui_tab4b <- function() {
       
       mainPanel(
         h2(textOutput("header_tab4b"), style = "color: orange;"),
+        uiOutput("gihsn_note_tab4b"),
         br(),
         ##positivty bar chart
         uiOutput("tab4b_positivity_title"),
@@ -547,8 +588,8 @@ ui_tab5 <- function() {
       mainPanel(
         h2(textOutput("header_VCasa_text"), style = "color: orange;"),
         uiOutput("info_VCasa_text"),
+        uiOutput("casa_note_tab5"),
         br(),
-        
         # Summary cards
         uiOutput("casa_cards_week"),
         fluidRow(
@@ -612,6 +653,7 @@ ui_tab5b <- function() {
       
       mainPanel(
         h2(textOutput("header_tab5b"), style = "color: orange;"),
+        uiOutput("casa_note_tab5b"),
         br(),
         #Positivity bar plot
         uiOutput("tab5b_positivity_title"),
@@ -633,7 +675,9 @@ ui_tab5b <- function() {
         uiOutput("tab5b_sex_incidence_title"),
         plotlyOutput("sex_incidence_plot_tab5b", height = "550px"),
         br(),
-        class = "content" 
+        hr(),
+        uiOutput("info_VCasa_defs_tab5b"),
+        class = "content"
       )
     )
   )
@@ -666,6 +710,7 @@ ui_tab6 <- function() {
         # Study info
         h2(textOutput("header_VFinca_text"), style = "color: orange;"),
         uiOutput("info_VFinca_text"),
+        uiOutput("finca_note_tab6"),
         br(),
         # Cards
         uiOutput("finca_cards_week"),
@@ -674,30 +719,31 @@ ui_tab6 <- function() {
           column(6, uiOutput("finca_card_top_pathogen"))
         ),
         # Incidence plot (all pathogens together)
-        h4(textOutput("inc_plot_title_tab6")),
+        uiOutput("finca_inc_plot_header"),
         plotlyOutput("inc_plot_tab6", height = "550px"),
         br(), br(),
         # Respiratory stacked bar
-        h4(textOutput("resp_stacked_title_tab6")),
+        uiOutput("finca_resp_stacked_plot_header"),
         plotlyOutput("resp_stacked_plot_tab6", height = "550px"),
         br(), br(),
         # Dengue stacked bar
-        h4(textOutput("deng_stacked_title_tab6")),
+        uiOutput("finca_deng_stacked_plot_header"),
         plotlyOutput("deng_stacked_plot_tab6", height = "550px"),
         br(), br(),
-        # Respiratory symptom incidence  
-        h4(textOutput("symptom_inc_resp_title_tab6")),
+        # Respiratory symptom incidence
+        uiOutput("finca_symptom_resp_plot_header"),
         uiOutput("symptoms_tab_resp_select_ui"),
         plotlyOutput("symptom_inc_plot_resp", height = "550px"),
         br(), br(),
         # Dengue symptom incidence
-        h4(textOutput("symptom_inc_deng_title_tab6")),
+        uiOutput("finca_symptom_deng_plot_header"),
         uiOutput("symptoms_tab_deng_select_ui"),
         plotlyOutput("symptom_inc_plot_deng", height = "550px"),
         br(), br(),
+        hr(),
         uiOutput("info_VFinca_defs"),
         class = "content"
-      ) 
+      )
 
     )
   )
@@ -730,14 +776,19 @@ ui_tab6b <- function() {
         class = "sidebar"  
       ),
       mainPanel(
+        #headers
         h2(textOutput("header_tab6b"), style = "color: orange;"),
+        uiOutput("finca_note_tab6b"),
         br(),
+        #positivity graph
         uiOutput("tab6b_positivity_title"),
         plotlyOutput("positivity_plot_tab6b", height = "550px"),
         br(),
+        #incidence plot
         uiOutput("tab6b_incidence_title"),
         plotlyOutput("incidence_plot_tab6b", height = "550px"),
         br(),
+        #incidence by farm
         uiOutput("tab6b_lugar_incidence_title"),
         plotlyOutput("lugar_incidence_plot_tab6b", height = "550px"),
         br(),
@@ -828,7 +879,7 @@ ui <- fluidPage(
     tabPanel("Estudio Biofire", ui_tab3()),
     tabPanel("Vigilancia GIHSN", ui_tab4()),
     tabPanel("GIHSN Pathogen Deep Dive", ui_tab4b()),
-    tabPanel("VIGICASA Overview", ui_tab5()),
+    tabPanel("VIGICASA", ui_tab5()),
     tabPanel("VIGICASA Pathogen Deep Dive", ui_tab5b()),
     tabPanel("VIGIFINCA", ui_tab6()),
     tabPanel("VIGIFINCA Pathogen Deep Dive", ui_tab6b()),
@@ -1392,7 +1443,21 @@ server <- function(input, output) {
   # --------------------------------------------------------------------------
   #                             GIHSN
   # --------------------------------------------------------------------------
-  
+  # Helper to build a styled info note for all studies 
+  make_note <- function(md) {
+    div(
+      style = paste0(
+        "background-color: #f7f7f7;",
+        "border-left: 4px solid #999;",
+        "border-radius: 4px;",
+        "padding: 10px 14px;",
+        "margin: 10px 0 20px 0;",
+        "font-size: 13px;",
+        "color: #444;"
+      ),
+      markdown(md)
+    )
+  }
   # Reactive text output for study information
   output$info_gihsn_text <- renderUI({
     if (input$language_gihsn == "es") {
@@ -2009,11 +2074,12 @@ server <- function(input, output) {
         paper_bgcolor = "white"
       )
   })
-  
-  output$gihsn_definitions_ui_1 <- renderUI({
-    es <- input$language == "es"   
+ 
+   output$gihsn_definitions_ui_1 <- renderUI({
+    es <- input$language_gihsn == "es"
     markdown(if (es) gihsn_definitions else gihsn_definitions_eng)
   })
+  
     # Pivot data for Influenza A subtypes
  #   subtype_data <- data %>%
   #    select(epiweek, year, inf_a_h1n1, inf_a_h3n2, inf_a_nosub) %>%
@@ -2040,6 +2106,17 @@ server <- function(input, output) {
   #                  GIHSN PATHOGEN DEEP DIVE (tab4b)
   # --------------------------------------------------------------------------
   
+  output$header_tab4b <- renderText({
+    if (input$language_tab4b == "es") "GIHSN: Análisis Detallado por Patógeno" else "GIHSN: Pathogen Deep Dive"
+  })
+  
+  output$gihsn_note_tab4 <- renderUI({
+    make_note(if (input$language_gihsn == "es") gihsn_note else gihsn_note_eng)
+  })
+  
+  output$gihsn_note_tab4b <- renderUI({
+    make_note(if (input$language_tab4b == "es") gihsn_note else gihsn_note_eng)
+  })
   gihsn_roll_col <- function(p) {
     switch(p,
            "flua"    = "inf_a_pos_inc_roll",
@@ -2196,25 +2273,10 @@ server <- function(input, output) {
           tickangle  = -45,
           tickfont   = list(size = 10)
         ),
-        yaxis = list(title = if (es) "# Muestreados" else "# Tested"),
-        annotations = list(
-          list(
-            text      = gihsn_footnote_co(es),
-            x         = 0,
-            y         = 0,
-            xref      = "paper",
-            yref      = "paper",
-            xanchor   = "left",
-            yanchor   = "top",
-            yshift    = -140,
-            showarrow = FALSE,
-            align     = "left",
-            font      = list(size = 10, color = "gray")
-          )
-        ),
+        yaxis         = list(title = if (es) "# Muestreados" else "# Tested"),
         legend        = list(orientation = "h", x = 0, y = -0.25),
         hovermode     = "closest",
-        margin        = list(b = 220, t = 40, l = 60, r = 20),
+        margin        = list(b = 80, t = 40, l = 60, r = 20),
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
@@ -2414,7 +2476,7 @@ server <- function(input, output) {
   })
   
   output$gihsn_definitions_ui_2 <- renderUI({
-    es <- input$language == "es"   # use your actual input ID/value
+    es <- input$language_tab4b == "es"
     markdown(if (es) gihsn_definitions else gihsn_definitions_eng)
   })
   
@@ -2426,18 +2488,24 @@ server <- function(input, output) {
     markdown(if (es) Info_VCasa else Info_VCasa_eng)
   })
   
+  output$casa_note_tab5 <- renderUI({
+    make_note(if (input$language_VCasa == "es") casa_note else casa_note_eng)
+  })
+  
+  output$casa_note_tab5b <- renderUI({
+    make_note(if (input$language_tab5b == "es") casa_note else casa_note_eng)
+  })
+  
+  
   output$inc_plot_header <- renderUI({
-    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Patógenos (Promedio móvil de 3 semanas)" else "VigiCasa - Pathogen Incidence (3-week Rolling Average)")
+    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Patógenos (Promedio móvil de 3 semanas / Mensual)" else "VigiCasa - Pathogen Incidence (3-week Rolling Average / Monthly)")
   })
   
   output$stacked_plot_header <- renderUI({
     h3(if (input$language_VCasa == "es") "VigiCasa - Desglose Semanal de Muestreo" else "VigiCasa - Weekly Testing Breakdown")
   })
   
-  output$symptom_inc_plot_header <- renderUI({
-    h3(if (input$language_VCasa == "es") "VigiCasa - Incidencia de Síntomas (Promedio móvil de 3 semanas)" else "VigiCasa - Symptom Incidence (3-week Rolling Average)")
-  })
-  
+
   casa_threshold <- 5
   
   add_casa_suppression <- function(df, threshold = casa_threshold) {
@@ -2585,29 +2653,33 @@ server <- function(input, output) {
   footnote_casa <- function(es) {
     if (isTRUE(es)) {
       paste0("Notas:<br>",
-             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
-             "más reciente (promedio móvil de 2 semanas).<br>",
+             "1. Los datos respiratorios se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana<br>",
+             "de datos más reciente (promedio móvil de 2 semanas).<br>",
              "2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al<br>",
-             "período previo al uso del formulario de vigilancia.")
+             "período previo al uso del formulario de vigilancia.<br>",
+             "3. Dengue y ALI se presentan como valores mensuales (casos por 1,000 personas vigiladas en el mes).")
     } else {
       paste0("Notes:<br>",
-             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
-             "(2-week rolling average).<br>",
+             "1. Respiratory data are displayed as 3-week centered rolling averages with the exception of the most recent week<br>",
+             "of data (2-week rolling average).<br>",
              "2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period<br>",
-             "before the surveillance form was in use.")
+             "before the surveillance form was in use.<br>",
+             "3. Dengue and ALI are shown as monthly values (cases per 1,000 people surveilled during the month).")
     }
   }
-  
   output$inc_plot_tab5 <- renderPlotly({
-    es <- input$language_VCasa == "es"
+    es    <- input$language_VCasa == "es"
+    start <- as.Date(input$date_range_input_tab5[1])
+    end   <- as.Date(input$date_range_input_tab5[2])
     
     filtered_data <- vigicasa_inc %>%
-      filter(
-        week_start >= as.Date(input$date_range_input_tab5[1]),
-        week_start <= as.Date(input$date_range_input_tab5[2])
-      )
+      filter(week_start >= start, week_start <= end)
     
-    if (nrow(filtered_data) == 0) {
+    month_data <- vigicasa_inc_month %>%
+      filter(month >= floor_date(start, "month"), month <= end) %>%
+      mutate(month_chr = format(month, "%m/%Y"))
+    
+    if (nrow(filtered_data) == 0 && nrow(month_data) == 0) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available for this selection"))
     }
     
@@ -2624,8 +2696,8 @@ server <- function(input, output) {
     
     label_map <- c(
       "ari_inc_roll"     = "ARI",
-      "ali_inc_roll"     = "ALI",
-      "deng_inc_roll"    = "Dengue",
+      "ali_inc_roll"     = if (es) "ALI (mensual)" else "ALI (monthly)",
+      "deng_inc_roll"    = if (es) "Dengue (mensual)" else "Dengue (monthly)",
       "flu_gen_inc_roll" = "Influenza A & B",
       "flua_inc_roll"    = "Influenza A",
       "flub_inc_roll"    = "Influenza B",
@@ -2633,22 +2705,14 @@ server <- function(input, output) {
       "rsv_inc_roll"     = "RSV"
     )
     
-    pathogens_to_plot <- c("ari_inc_roll", "ali_inc_roll", "flu_gen_inc_roll", "flua_inc_roll",
-                           "flub_inc_roll", "scv2_inc_roll", "rsv_inc_roll", "deng_inc_roll")
+    weekly_paths <- c("ari_inc_roll", "flu_gen_inc_roll", "flua_inc_roll",
+                      "flub_inc_roll", "scv2_inc_roll", "rsv_inc_roll")
     
-    # ARI on right axis 
-    y2_paths <- c("ari_inc_roll")
-    
-    plot_data <- filtered_data %>%
+    # ---- Weekly respiratory (rolling) ----
+    resp_plot <- filtered_data %>%
       dplyr::select(week_start, surveilled, inf_a_pos, inf_b_pos, sars_cov2_pos, vsr_pos, tested,
-                    deng_pos, total_tested_deng,
-                    suppress_hover, suppress_hover_deng,
-                    all_of(pathogens_to_plot)) %>%
-      pivot_longer(
-        cols      = all_of(pathogens_to_plot),
-        names_to  = "pathogen",
-        values_to = "inc_value"
-      ) %>%
+                    suppress_hover, all_of(weekly_paths)) %>%
+      pivot_longer(cols = all_of(weekly_paths), names_to = "pathogen", values_to = "inc_value") %>%
       mutate(
         pathogen_label = unname(label_map[pathogen]),
         pos_count = case_when(
@@ -2658,44 +2722,65 @@ server <- function(input, output) {
           pathogen == "scv2_inc_roll"    ~ sars_cov2_pos,
           pathogen == "rsv_inc_roll"     ~ vsr_pos,
           pathogen == "ari_inc_roll"     ~ tested,
-          pathogen == "deng_inc_roll"    ~ deng_pos,
-          pathogen == "ali_inc_roll"     ~ total_tested_deng,
           TRUE                           ~ NA
         ),
-        is_arbo     = pathogen %in% c("ali_inc_roll", "deng_inc_roll"),
-        denom_label = if (es) {
-          ifelse(is_arbo, "ALI (muestreados): ", "ARI (muestreados): ")
-        } else {
-          ifelse(is_arbo, "ALI (tested): ", "ARI (tested): ")
-        },
-        denom_value    = ifelse(is_arbo, total_tested_deng, tested),
         week_start_chr = as.character(week_start),
         hover_text = paste0(
           "<b>", pathogen_label, "</b><br>",
           if (es) "Semana: " else "Week: ", week_start_chr, "<br>",
           if (es) "Incidencia (por 1,000): " else "Incidence (per 1,000): ", round(inc_value, 2), "<br>",
           if (es) "Pruebas Positivas: " else "Positive Tests: ", pos_count, "<br>",
-          denom_label, denom_value, "<br>",
+          if (es) "ARI (muestreados): " else "ARI (tested): ", tested, "<br>",
           if (es) "Vigilados: " else "Surveilled: ", surveilled
-        )
-      ) %>%
-      mutate(
-        hide_hover = if_else(is_arbo, suppress_hover_deng, suppress_hover),
-        hover_text = if_else(hide_hover,
+        ),
+        hover_text = if_else(suppress_hover,
                              gihsn_suppressed_hover(pathogen_label, week_start_chr, es),
                              hover_text)
-      )
+      ) %>%
+      dplyr::select(x_date = week_start, pathogen, inc_value, hover_text)
+    
+    # ---- Monthly dengue / ALI ----
+    arbo_plot <- bind_rows(lapply(c("deng", "ali"), function(k) {
+      path <- paste0(k, "_inc_roll")
+      lbl  <- label_map[[path]]
+      pos  <- casa_pos_count(month_data, k)
+      tst  <- casa_tested_count(month_data, k)
+      month_data %>%
+        mutate(
+          pathogen   = path,
+          inc_value  = .data[[pathogen_inc_month_col(k)]],
+          hover_text = paste0(
+            "<b>", lbl, "</b><br>",
+            if (es) "Mes: " else "Month: ", month_chr, "<br>",
+            if (es) "Incidencia (por 1,000 por mes): " else "Incidence (per 1,000 per month): ",
+            round(inc_value, 2), "<br>",
+            casa_count_lines(if (k == "deng") pos else NA, tst, es),
+            if (es) "Vigilados (mes): " else "Surveilled (month): ", surveilled_month
+          ),
+          hover_text = if_else(small_month_deng,
+                               suppressed_hover_month(lbl, month_chr, es),
+                               hover_text)
+        ) %>%
+        dplyr::select(x_date = month, pathogen, inc_value, hover_text)
+    }))
+    
+    plot_data <- bind_rows(resp_plot, arbo_plot)
+    
+    pathogens_to_plot <- c("ari_inc_roll", "ali_inc_roll", "flu_gen_inc_roll", "flua_inc_roll",
+                           "flub_inc_roll", "scv2_inc_roll", "rsv_inc_roll", "deng_inc_roll")
+    y2_paths <- c("ari_inc_roll")
     
     p <- plot_ly()
     
     for (path in pathogens_to_plot) {
-      df_path    <- plot_data %>% dplyr::filter(pathogen == path)
+      df_path <- plot_data %>% dplyr::filter(pathogen == path)
+      if (nrow(df_path) == 0) next
       line_style <- if (path %in% c("ari_inc_roll", "ali_inc_roll")) "dash" else "solid"
       
       p <- p %>%
         add_trace(
           data      = df_path,
-          x         = ~week_start,
+          x         = ~x_date,
           y         = ~inc_value,
           type      = "scatter",
           mode      = "lines+markers",
@@ -2711,7 +2796,7 @@ server <- function(input, output) {
     p %>%
       layout(
         xaxis = list(
-          title      = if (es) "Semana" else "Week",
+          title      = if (es) "Fecha" else "Date",
           type       = "date",
           tickformat = "%b %Y",
           dtick      = "M1",
@@ -2749,7 +2834,7 @@ server <- function(input, output) {
         legend        = list(orientation = "h", x = 0, y = -0.35,
                              xanchor = "left", yanchor = "top", font = list(size = 11)),
         hovermode     = "closest",
-        margin        = list(b = 260, t = 40, l = 60, r = 70),
+        margin        = list(b = 290, t = 40, l = 60, r = 70),
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
@@ -3108,9 +3193,7 @@ server <- function(input, output) {
   })
   # ---- VigiCASA Definitions ------------------------------------------------------------------
   
-  
-  output$info_VCasa_defs <- renderUI({
-    es <- input$language_VCasa == "es"
+  casa_defs_ui <- function(es) {
     tagList(
       tags$style(HTML("
       .small-defs, .small-defs p, .small-defs li, .small-defs strong {
@@ -3122,7 +3205,10 @@ server <- function(input, output) {
         markdown(if (es) Info_VCasa_defs else Info_VCasa_defs_eng)
       )
     )
-  })
+  }
+  
+  output$info_VCasa_defs       <- renderUI(casa_defs_ui(input$language_VCasa == "es"))
+  output$info_VCasa_defs_tab5b <- renderUI(casa_defs_ui(input$language_tab5b == "es"))
   
   # --------------------------------------------------------------------------
   #                        TAB 5b - VIGICASA PATHOGEN DEEP DIVE
@@ -3134,10 +3220,13 @@ server <- function(input, output) {
   })
   
   output$tab5b_positivity_title <- renderUI({
-    es    <- input$language_tab5b == "es"
-    label <- pathogen_label(input$pathogen_tab5b, es)
+    es      <- input$language_tab5b == "es"
+    p_key   <- input$pathogen_tab5b
+    label   <- pathogen_label(p_key, es)
+    monthly <- p_key %in% c("deng", "ali")
     tags$h3(
-      if (es) paste("VigiCasa - Tasa de Positividad —", label) else paste("VigiCasa - Test Positivity —", label),
+      if (es) paste(if (monthly) "VigiCasa - Tasa de Positividad (Mensual) —" else "VigiCasa - Tasa de Positividad —", label)
+      else    paste(if (monthly) "VigiCasa - Test Positivity (Monthly) —" else "VigiCasa - Test Positivity —", label),
       style = "font-weight: bold; text-align: center;"
     )
   })
@@ -3440,6 +3529,77 @@ server <- function(input, output) {
     color <- pathogen_color[[p_key]]
     label <- pathogen_label(p_key, es)
     
+    if (p_key %in% c("deng", "ali")) {
+      d_m <- vigicasa_deng_monthly %>%
+        filter(
+          month >= floor_date(as.Date(input$date_range_tab5b[1]), "month"),
+          month <= as.Date(input$date_range_tab5b[2])
+        ) %>%
+        mutate(month_chr = format(month, "%m/%Y"))
+      
+      if (nrow(d_m) == 0) {
+        return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
+      }
+      
+      d_m$pos_count         <- casa_pos_count(d_m, p_key)
+      d_m$total_tested_path <- casa_tested_count(d_m, p_key)
+      
+      d_m <- d_m %>%
+        mutate(
+          pct_pos = ifelse(total_tested_path > 0, round(100 * pos_count / total_tested_path, 1), NA),
+          hover_tested = paste0(
+            "<b>", if (es) "Mes:" else "Month:", "</b> ", month_chr, "<br>",
+            "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path, "<br>",
+            "<b>", if (es) "Total Positivos:" else "Total Positive:", "</b> ", pos_count, "<br>",
+            "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
+          ),
+          hover_pos = paste0(
+            "<b>", if (es) "Mes:" else "Month:", "</b> ", month_chr, "<br>",
+            "<b>", if (es) "Total Positivos:" else "Total Positive:", "</b> ", pos_count, "<br>",
+            "<b>", if (es) "Total Muestreados:" else "Total Tested:", "</b> ", total_tested_path, "<br>",
+            "<b>", if (es) "% Positivos:" else "% Positive:", "</b> ", pct_pos, "%"
+          ),
+          hover_tested = if_else(small_month_deng,
+                                 suppressed_hover_month(if (es) "Total Muestreados" else "Total Tested", month_chr, es),
+                                 hover_tested),
+          hover_pos    = if_else(small_month_deng,
+                                 suppressed_hover_month(label, month_chr, es),
+                                 hover_pos),
+          total_tested_path = if_else(small_month_deng, NA_real_, as.numeric(total_tested_path)),
+          pos_count         = if_else(small_month_deng, NA_real_, as.numeric(pos_count))
+        )
+      
+      return(
+        plot_ly(d_m, x = ~month) %>%
+          add_bars(
+            y            = ~total_tested_path,
+            name         = if (es) "Total Muestreados" else "Total Tested",
+            marker       = list(color = "grey", opacity = 0.4),
+            text         = ~hover_tested,
+            hoverinfo    = "text",
+            textposition = "none"
+          ) %>%
+          add_bars(
+            y            = ~pos_count,
+            name         = if (es) paste("Positivos —", label) else paste("Positive —", label),
+            marker       = list(color = color),
+            text         = ~hover_pos,
+            hoverinfo    = "text",
+            textposition = "none"
+          ) %>%
+          layout(
+            barmode       = "overlay",
+            xaxis         = month_xaxis(es),
+            yaxis         = list(title = if (es) "# Muestreados (mes)" else "# Tested (month)"),
+            legend        = list(orientation = "h", x = 0, y = -0.25),
+            hovermode     = "closest",
+            margin        = list(b = 80),
+            plot_bgcolor  = "white",
+            paper_bgcolor = "white"
+          )
+      )
+    }
+    
     if (nrow(d) == 0) {
       return(plotly_empty() %>% layout(title = if (es) "No hay datos disponibles" else "No data available"))
     }
@@ -3516,6 +3676,24 @@ server <- function(input, output) {
              "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
              "más reciente (promedio móvil de 2 semanas).<br>",
              "2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al<br>",
+             "período previo al uso del formulario de vigilancia.<br>",
+             "3. Dengue y ALI se presentan por mes (casos por 1,000 personas vigiladas en el mes).")
+    } else {
+      paste0("Notes:<br>",
+             "1. Data are displayed as 3-week centered rolling averages with the exception of the most recent week of data<br>",
+             "(2-week rolling average).<br>",
+             "2. The denominator prior to 01-11-2026 is estimated (250); weeks before this date correspond to the period<br>",
+             "before the surveillance form was in use.<br>",
+             "3. Dengue and ALI are shown by month (cases per 1,000 people surveilled during the month).")
+    }
+  }
+  
+  casa_footnote_symp <- function(es) {
+    if (isTRUE(es)) {
+      paste0("Notas:<br>",
+             "1. Los datos se presentan como promedios móviles centrados de 3 semanas, con excepción de la semana de datos<br>",
+             "más reciente (promedio móvil de 2 semanas).<br>",
+             "2. El denominador antes del 11-01-2026 es estimado (250); las semanas anteriores a esta fecha corresponden al<br>",
              "período previo al uso del formulario de vigilancia.")
     } else {
       paste0("Notes:<br>",
@@ -3527,16 +3705,12 @@ server <- function(input, output) {
   }
   
   casa_footnote_monthly <- function(es, group = NULL) {
-    g_es <- if (is.null(group)) NULL else c(age = "grupo de edad", muni = "municipio",    sex = "sexo")[[group]]
-    g_en <- if (is.null(group)) NULL else c(age = "age group",     muni = "municipality", sex = "sex")[[group]]
     if (isTRUE(es)) {
-      paste0("Notas:<br>1. La incidencia mensual es el número de casos por 1,000 personas vigiladas en el mes; los conteos son totales mensuales.<br>",
-             if (is.null(group)) "2. Se suprimen los meses con menos de 5 personas muestreadas.<br>3. El denominador antes del 11-01-2026 es estimado (250); los meses anteriores a esta fecha corresponden al<br>período previo al uso del formulario de vigilancia."
-             else paste0("2. Se suprimen los meses en que algún ", g_es, " tiene menos de 5 personas muestreadas."))
+      paste0("Notas:<br>1. La incidencia mensual es el número de casos por 1,000 personas vigiladas en el mes; los conteos son totales mensuales.",
+             if (is.null(group)) "<br>2. El denominador antes del 11-01-2026 es estimado (250); los meses anteriores a esta fecha corresponden al<br>período previo al uso del formulario de vigilancia." else "")
     } else {
-      paste0("Notes:<br>1. Monthly incidence is cases per 1,000 people surveilled during the month; counts are monthly totals.<br>",
-             if (is.null(group)) "2. Months with fewer than 5 people tested are suppressed.<br>3. The denominator prior to 01-11-2026 is estimated (250); months before this date correspond to the period<br>before the surveillance form was in use."
-             else paste0("2. Months in which any ", g_en, " has fewer than 5 people tested are suppressed."))
+      paste0("Notes:<br>1. Monthly incidence is cases per 1,000 people surveilled during the month; counts are monthly totals.",
+             if (is.null(group)) "<br>2. The denominator prior to 01-11-2026 is estimated (250); months before this date correspond to the period<br>before the surveillance form was in use." else "")
     }
   }
   
@@ -4019,9 +4193,37 @@ server <- function(input, output) {
   #                             VIGIFINCA
   # --------------------------------------------------------------------------
   
+  output$info_VFinca_text <- renderUI({
+    markdown(if (input$language_VFinca == "es") Info_VFinca else Info_VFinca_eng)
+  })
+  
+  output$finca_note_tab6 <- renderUI({
+    make_note(if (input$language_VFinca == "es") finca_note else finca_note_eng)
+  })
+  
+  output$finca_note_tab6b <- renderUI({
+    make_note(if (input$language_tab6b == "es") finca_note else finca_note_eng)
+  })
+  
+  output$info_VFinca_defs <- renderUI({
+    es <- input$language_VFinca == "es"
+    tagList(
+      tags$style(HTML("
+      .small-defs, .small-defs p, .small-defs li, .small-defs strong {
+        font-size: 12px !important;
+      }
+    ")),
+      div(class = "small-defs",
+          markdown(if (es) Info_VFinca_defs else Info_VFinca_defs_eng))
+    )
+  })
+  
   # ---- VigiFinca plot titles -------------------------------------------------
   output$finca_inc_plot_header <- renderUI({
-    h3(if (input$language_VFinca == "es") "VigiFinca - Incidencia de Patógenos (Promedio móvil de 3 semanas)" else "VigiFinca - Pathogen Incidence (3-week Rolling Average)")
+    h3(if (input$language_VFinca == "es")
+      "VigiFinca - Incidencia de Patógenos (Promedio móvil de 3 semanas; Dengue y ALI mensual)"
+      else
+        "VigiFinca - Pathogen Incidence (3-week Rolling Average; Dengue and ALI Monthly)")
   })
   
   output$finca_resp_stacked_plot_header <- renderUI({
@@ -4071,9 +4273,9 @@ server <- function(input, output) {
   
   finca_footnote_monthly <- function(es) {
     if (isTRUE(es)) {
-      "Notas:<br>1. Los datos de dengue se presentan por mes de toma de muestra: los conteos son totales mensuales y la incidencia es por 1,000 personas-mes.<br>2. Los denominadores son estimados según el tamaño de la fuerza laboral estacional de las fincas.<br>3. Se suprimen los meses en que algún sitio tiene menos de 5 personas muestreadas."
+      "Notas:<br>1. Los datos de dengue se presentan por mes de toma de muestra: los conteos son totales mensuales y la incidencia es por 1,000 personas-mes.<br>2. Los denominadores son estimados según el tamaño de la fuerza laboral estacional de las fincas."
     } else {
-      "Notes:<br>1. Dengue data are shown by month of sample collection: counts are monthly totals and incidence is per 1,000 person-months.<br>2. Denominators are estimated based on seasonal farm workforce sizes.<br>3. Months in which any site has fewer than 5 people tested are suppressed."
+      "Notes:<br>1. Dengue data are shown by month of sample collection: counts are monthly totals and incidence is per 1,000 person-months.<br>2. Denominators are estimated based on seasonal farm workforce sizes."
     }
   }
   
@@ -4092,34 +4294,50 @@ server <- function(input, output) {
                fill = list(total_tested = 0)) %>%
       arrange(week_start, .by_group = TRUE) %>%
       mutate(
-        small_week     = is.na(total_tested) | total_tested < threshold,
-        suppress_hover = small_week |
-          lag(small_week,  default = FALSE) |
-          lead(small_week, default = FALSE)
+        small_week_own     = is.na(total_tested) | total_tested < threshold,
+        suppress_hover_own = small_week_own |
+          lag(small_week_own,  default = FALSE) |
+          lead(small_week_own, default = FALSE)
       ) %>%
       group_by(source, week_start) %>%
       mutate(
-        small_week     = any(small_week),
-        suppress_hover = any(suppress_hover)
+        # TRUE if either farm (not Overall) is small this week
+        site_small       = any(small_week_own[lugar != "Overall"]),
+        site_suppress    = any(suppress_hover_own[lugar != "Overall"]),
+        # Overall: judged on its own count only
+        # Farms: both suppressed if either farm is small
+        small_week     = if_else(lugar == "Overall", small_week_own,     site_small),
+        suppress_hover = if_else(lugar == "Overall", suppress_hover_own, site_suppress)
       ) %>%
-      ungroup()
+      ungroup() %>%
+      select(-site_small, -site_suppress)
   }
   
   finca_monthly <- vigifinca_results_roll %>%
     filter(period == "month") %>%
     mutate(
-      month_start  = as.Date(month_start),
-      total_tested = as.numeric(total_tested),
-      small_month  = is.na(total_tested) | total_tested < finca_threshold
+      month_start     = as.Date(month_start),
+      total_tested    = as.numeric(total_tested),
+      small_month_own = is.na(total_tested) | total_tested < finca_threshold
     ) %>%
     group_by(source, month_start) %>%
-    mutate(small_month = any(small_month)) %>%
+    mutate(
+      # Overall: judged on its own count only
+      # Farms: both suppressed if either farm is small
+      site_small  = any(small_month_own[lugar != "Overall"]),
+      small_month = if_else(lugar == "Overall", small_month_own, site_small)
+    ) %>%
     ungroup() %>%
+    select(-site_small) %>%
     mutate(month_chr = format(month_start, "%m/%Y"))
   
+  
+  # Weekly data is respiratory only; dengue is shown monthly (finca_monthly)
   vigifinca_results_roll <- vigifinca_results_roll %>%
-    filter(period == "week") %>%
+    filter(period == "week", source == "Resp") %>%
     add_finca_suppression()
+  
+
   
   finca_symptoms_deng_monthly <- vigifinca_symptoms_deng %>%
     filter(period == "month") %>%
@@ -4353,8 +4571,8 @@ server <- function(input, output) {
     pathogens_to_plot <- c("ari_inc_roll", "ali_inc_roll", "flu_gen_inc_roll", "inf_a_pos_inc_roll", "inf_b_pos_inc_roll",
                            "scv2_pos_inc_roll", "vsr_pos_inc_roll", "igm_pos_inc_roll")
     
-    # ARI on right axis
-    y2_paths <- c("ari_inc_roll")
+    # ARI and ALI on right axis
+    y2_paths <- c("ari_inc_roll", "ali_inc_roll")   
     
     for (path in pathogens_to_plot) {
       df_path    <- plot_data %>% dplyr::filter(pathogen == path)
@@ -4392,13 +4610,13 @@ server <- function(input, output) {
           rangemode = "tozero"
         ),
         yaxis2 = list(
-          title      = if (es) "ARI (muestreados) por 1,000 Personas" else "ARI (tested) per 1,000 People",
+          title      = if (es) "ARI / ALI (muestreados) por 1,000 Personas" else "ARI / ALI (tested) per 1,000 People",
           overlaying = "y",
           side       = "right",
           showgrid   = FALSE,
           rangemode  = "tozero",
-          titlefont  = list(color = color_map[["ari_inc_roll"]]),
-          tickfont   = list(color = color_map[["ari_inc_roll"]])
+          titlefont  = list(color = "#555555"),
+          tickfont   = list(color = "#555555")
         ),
         annotations = list(
           list(
