@@ -123,6 +123,22 @@ resp_results <- vigifinca %>%
     vsr_neg   = ifelse(exclude_flu_rsv_in_range & fecha_muestra >= cutoff_start & fecha_muestra <= cutoff_end & lugar == "Banasa", 0, vsr_neg)
   )
 
+### coinfection and percent pos -----------------------------------------------
+resp_results <- resp_results %>% mutate(
+  coinfection = ifelse( inf_a_pos >= 1 &
+                          (inf_b_pos >= 1 | vsr_pos >= 1 | sars_cov2_pos >= 1), 1,
+                        ifelse( inf_b_pos >= 1 &
+                                  (inf_a_pos >= 1 | vsr_pos >= 1 | sars_cov2_pos >= 1), 1,
+                                ifelse( vsr_pos >= 1 &
+                                          (inf_a_pos >= 1 | inf_b_pos >= 1 | sars_cov2_pos >= 1), 1,
+                                        ifelse( sars_cov2_pos >= 1 &
+                                                  (inf_a_pos >= 1 | inf_b_pos >= 1 | vsr_pos >= 1), 1, 0)))))
+
+resp_results$sars_cov2_pos_corr <- ifelse(resp_results$coinfection == 1, 0, resp_results$sars_cov2_pos)
+resp_results$inf_a_pos_corr     <- ifelse(resp_results$coinfection == 1, 0, resp_results$inf_a_pos)
+resp_results$inf_b_pos_corr     <- ifelse(resp_results$coinfection == 1, 0, resp_results$inf_b_pos)
+resp_results$vsr_pos_corr       <- ifelse(resp_results$coinfection == 1, 0, resp_results$vsr_pos)
+
 # Dengue data -----------------------------------------------------------------
 dengue_results <- vigifinca %>%
   filter(
@@ -158,12 +174,21 @@ vigifinca_results <- vigifinca_results %>%
 
 
 vigifinca_results$week_start <- floor_date(vigifinca_results$fecha_muestra, unit = "week", week_start = 7)  # changed to fecha_vigilancia
+max_wk <- max(vigifinca_results$week_start, na.rm = TRUE)
 
 vigifinca_results_week <- vigifinca_results %>% group_by(week_start, lugar, source) %>% 
   summarise(total_tested = sum(total_tested), inf_a_pos = sum(inf_a_pos), 
             inf_b_pos = sum(inf_b_pos), vsr_pos = sum(vsr_pos),
-            ns1_pos = sum(ns1_pos), igm_pos = sum(igm_pos), igg_pos = sum(igg_pos), deng_pos = sum(deng_pos), scv2_pos = sum(sars_cov2_pos)
-  )
+            ns1_pos = sum(ns1_pos), igm_pos = sum(igm_pos), igg_pos = sum(igg_pos), deng_pos = sum(deng_pos),
+            scv2_pos = sum(sars_cov2_pos), sars_cov2_pos_co = sum(sars_cov2_pos_corr), inf_a_pos_co = sum(inf_a_pos_corr),
+            inf_b_pos_co = sum(inf_b_pos_corr), vsr_pos_co = sum(vsr_pos_corr),
+            conif= sum(coinfection)) %>% 
+  ungroup() %>%
+  # Fill weeks with no testing so rolling sums use true neighboring weeks
+  group_by(lugar, source) %>%
+  complete(week_start = seq(min(week_start), max_wk, by = "week")) %>%
+  ungroup() %>%
+  mutate(across(where(is.numeric), ~ replace_na(.x, 0)))
 
 
 
@@ -180,6 +205,16 @@ vigifinca_results_week$denom <- ifelse(vigifinca_results_week$lugar == "Pantaleo
 # correct rolling so that partial rolling averages are calculated at tbe edges 
 roll3 <- function(x) rollapply(x, width = 3, FUN = sum,
                                partial = TRUE, align = "center")
+
+# When nobody was tested, rates are 0 instead of NaN (0/0)
+zero_empty_rates <- function(df) {
+  df %>%
+    mutate(
+      across(ends_with("_rate"),      ~ ifelse(total_tested == 0,      0, .x)),
+      across(ends_with("_rate_roll"), ~ ifelse(total_tested_roll == 0, 0, .x)),
+      across(contains("_inc"),        ~ ifelse(is.finite(.x), .x, 0))
+    )
+}
 
 #rolling results by farm
 vigifinca_results_roll <- vigifinca_results_week %>%
@@ -241,7 +276,8 @@ vigifinca_results_roll <- vigifinca_results_week %>%
     tested_inc_roll   = total_tested_roll / denom_roll
     
   ) %>%
-  ungroup()
+  ungroup() %>%
+  zero_empty_rates()
 
 # Rolling data overall -----------------------------------------------------------------
 
@@ -250,7 +286,14 @@ vigifinca_results_week_overall <- vigifinca_results %>% group_by(week_start, sou
   summarise(total_tested = sum(total_tested), inf_a_pos = sum(inf_a_pos), 
             inf_b_pos = sum(inf_b_pos), vsr_pos = sum(vsr_pos),
             ns1_pos = sum(ns1_pos), igm_pos = sum(igm_pos),
-            igg_pos = sum(igg_pos),deng_pos = sum(deng_pos), scv2_pos =sum(sars_cov2_pos))
+            igg_pos = sum(igg_pos),deng_pos = sum(deng_pos), scv2_pos =sum(sars_cov2_pos),
+            sars_cov2_pos_co = sum(sars_cov2_pos_corr), inf_a_pos_co = sum(inf_a_pos_corr),
+            inf_b_pos_co = sum(inf_b_pos_corr), vsr_pos_co = sum(vsr_pos_corr),
+            conif= sum(coinfection)) %>%   ungroup() %>%
+             group_by(source) %>%
+             complete(week_start = seq(min(week_start), max_wk, by = "week")) %>%
+             ungroup() %>%
+              mutate(across(where(is.numeric), ~ replace_na(.x, 0)))
 
 vigifinca_results_week_overall$month <- month(vigifinca_results_week_overall$week_start)
 vigifinca_results_week_overall$denom <- ifelse(vigifinca_results_week_overall$month <4 | vigifinca_results_week_overall$month >10, 9000,
@@ -316,8 +359,8 @@ vigifinca_results_roll_overall <- vigifinca_results_week_overall %>%
     tested_inc_roll   = total_tested_roll   / denom_roll
     
   ) %>%
-  ungroup()
-
+  ungroup() %>%
+  zero_empty_rates()
 
 vigifinca_results_roll_overall$lugar <- "Overall"
 
@@ -465,8 +508,8 @@ symptom_resp_weekly <- symptom_results_resp %>%
     across(all_of(symptom_vars_r), ~ sum(.x, na.rm = TRUE)),
     .groups = "drop"
   ) %>%
-  complete(week_start, fill = as.list(setNames(rep(0, length(symptom_vars_r)), symptom_vars_r)))
-
+  complete(lugar, week_start = seq(min(week_start), max(week_start), by = "week"),
+           fill = as.list(setNames(rep(0, length(symptom_vars_r)), symptom_vars_r)))
 # Dengue symptom processing -----------------------------------------------------------------
 
 symptom_results_deng <- vigifinca %>%
@@ -537,7 +580,10 @@ symptom_resp_weekly_o <- symptom_results_resp %>%
     across(all_of(symptom_vars_r), ~ sum(.x, na.rm = TRUE)),
     .groups = "drop"
   ) %>%
-  complete(week_start, fill = as.list(setNames(rep(0, length(symptom_vars_r)), symptom_vars_r)))
+  complete(week_start = seq(min(week_start), max(week_start), by = "week"),
+           fill = as.list(setNames(rep(0, length(symptom_vars_r)), symptom_vars_r)))
+
+
 symptom_resp_weekly_o$source <- "Resp"
 symptom_resp_weekly_o$lugar <-  "Overall"
 
