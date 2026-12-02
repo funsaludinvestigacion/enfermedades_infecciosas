@@ -2769,27 +2769,13 @@ output$symptom_inc_plot_header <- renderUI({
         dplyr::select(x_date = month, pathogen, inc_value, hover_text)
     }))
     
-    deng_plot <- deng_m %>%
-      mutate(
-        pathogen_label = unname(label_map[pathogen]),
-        hover_text = paste0(
-          "<b>", pathogen_label, "</b><br>",
-          if (es) "Mes: " else "Month: ", month_chr, "<br>",
-          if (es) "Incidencia (por 1,000 personas-mes): " else "Incidence (per 1,000 person-months): ", round(inc, 2), "<br>",
-          if (es) "Pruebas Positivas (mes): " else "Positive Tests (month): ", pos_n, "<br>",
-          if (es) "Muestreados (mes): " else "Tested (month): ", tested_n, "<br>",
-          if (es) "Denominador Poblacional: " else "Population Denom: ", person_months
-        ),
-        hover_text = if_else(small_month,
-                             suppressed_hover_month(pathogen_label, month_chr, es),
-                             hover_text)
-      ) %>%
-      transmute(week_start = month_start, pathogen, inc_value_per1k = inc, hover_text)
+  
+    
     plot_data <- bind_rows(resp_plot, arbo_plot)
     
     pathogens_to_plot <- c("ari_inc_roll", "ali_inc_roll", "flu_gen_inc_roll", "flua_inc_roll",
                            "flub_inc_roll", "scv2_inc_roll", "rsv_inc_roll", "deng_inc_roll")
-    y2_paths <- c("ari_inc_roll")
+    y2_paths <- c("ari_inc_roll", "ali_inc_roll")
     
     p <- plot_ly()
     
@@ -2829,13 +2815,13 @@ output$symptom_inc_plot_header <- renderUI({
           rangemode = "tozero"
         ),
         yaxis2 = list(
-          title      = if (es) "ARI (muestreados) por 1,000 Personas" else "ARI (tested) per 1,000 People",
+          title      = if (es) "ARI / ALI (muestreados) por 1,000 Personas" else "ARI / ALI (tested) per 1,000 People",
           overlaying = "y",
           side       = "right",
           showgrid   = FALSE,
           rangemode  = "tozero",
-          titlefont  = list(color = color_map[["ari_inc_roll"]]),
-          tickfont   = list(color = color_map[["ari_inc_roll"]])
+          titlefont  = list(color = "#555555"),
+          tickfont   = list(color = "#555555")
         ),
         annotations = list(
           list(
@@ -2859,10 +2845,14 @@ output$symptom_inc_plot_header <- renderUI({
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
-  })
+  })  # closes inc_plot_tab5
+  
   
   # ---- VigiCASA Graph 2 - Pathogen positivty stacked plot  ------------------------------------------------------------------
   
+    
+    
+    
   casa_footnote_co <- function(es) {
     if (isTRUE(es)) {
       "Notas: Se define como coinfección a todo paciente con resultado positivo para al menos 2 de los patógenos para los que fue analizado."
@@ -4579,8 +4569,27 @@ output$symptom_inc_plot_header <- renderUI({
                              hover_text)
       ) %>%
       select(week_start, pathogen, inc_value_per1k, hover_text)
+   
+    deng_plot <- deng_m %>%
+      mutate(
+        pathogen_label = unname(label_map[pathogen]),
+        hover_text = paste0(
+          "<b>", pathogen_label, "</b><br>",
+          if (es) "Mes: " else "Month: ", month_chr, "<br>",
+          if (es) "Incidencia (por 1,000 personas-mes): " else "Incidence (per 1,000 person-months): ", round(inc, 2), "<br>",
+          if (es) "Pruebas Positivas (mes): " else "Positive Tests (month): ", pos_n, "<br>",
+          if (es) "Muestreados (mes): " else "Tested (month): ", tested_n, "<br>",
+          if (es) "Denominador Poblacional: " else "Population Denom: ", person_months
+        ),
+        hover_text = if_else(small_month,
+                             suppressed_hover_month(pathogen_label, month_chr, es),
+                             hover_text)
+      ) %>%
+      transmute(week_start = month_start, pathogen, inc_value_per1k = inc, hover_text)
+   
     
     plot_data <- bind_rows(resp_plot, deng_plot)
+    
     
     p <- plot_ly()
     
@@ -4588,7 +4597,7 @@ output$symptom_inc_plot_header <- renderUI({
                            "scv2_pos_inc_roll", "vsr_pos_inc_roll", "igm_pos_inc_roll")
     
     # ARI and ALI on right axis
-    y2_paths <- c("ari_inc_roll", "ali_inc_roll")   
+    y2_paths <- c("ari_inc_roll", "ali_inc_roll")
     
     for (path in pathogens_to_plot) {
       df_path    <- plot_data %>% dplyr::filter(pathogen == path)
@@ -4660,8 +4669,8 @@ output$symptom_inc_plot_header <- renderUI({
         plot_bgcolor  = "white",
         paper_bgcolor = "white"
       )
-  })
-  
+  })  # closes inc_plot_tab6
+
   # ---- Tab 6b: Respiratory stacked bar (% of tested) ------------------------
   output$resp_stacked_plot_tab6 <- renderPlotly({
     es <- input$language_VFinca == "es"
@@ -4702,8 +4711,10 @@ output$symptom_inc_plot_header <- renderUI({
         "conif" = "Coinfection", "neg_all" = "Negative for All")
     }
     
-    pathogens <- c("inf_a_pos_co", "inf_b_pos_co", "scv2_pos_co", "vsr_pos_co", "coinfec", "neg_all")
+    pathogens <- c("inf_a_pos_co", "inf_b_pos_co", "sars_cov2_pos_co", "vsr_pos_co", "conif", "neg_all")
     
+    
+
     plot_data <- filtered_data %>%
       select(week_start, total_tested, small_week, all_of(pathogens)) %>%
       pivot_longer(cols = all_of(pathogens), names_to = "pathogen", values_to = "count") %>%
